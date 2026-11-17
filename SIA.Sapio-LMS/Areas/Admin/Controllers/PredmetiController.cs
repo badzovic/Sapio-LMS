@@ -72,6 +72,16 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             if (entity == null)
                 return NotFound();
 
+            var trajanjaObuke = await _dbContext.TRAJANJE_OBUKE
+                .AsNoTracking()
+                .OrderBy(x => x.VRIJEDNOST_MJ)
+                .Select(x => new SelectListItem
+                {
+                    Value = x.ID.ToString(),
+                    Text = x.NAZIV
+                })
+                .ToListAsync();
+
             var aktivniInstruktori = await _dbContext.PREDMET_INSTRUKTORI
                 .Include(x => x.Korisnik)
                 .Where(x => x.PREDMET_ID == id && x.AKTIVNO == "Y")
@@ -136,7 +146,9 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 Aktivno = entity.AKTIVNO,
                 Instruktori = aktivniInstruktori,
                 DostupniInstruktori = dostupniInstruktori,
-                HistorijaInstruktora = historijaInstruktora
+                HistorijaInstruktora = historijaInstruktora,
+                TrajanjeObukeId = entity.TRAJANJE_OBUKE_ID,
+                TrajanjaObuke = trajanjaObuke
             };
 
             ViewBag.ReturnUrl = string.IsNullOrWhiteSpace(returnUrl)
@@ -165,11 +177,37 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             if (entity == null)
                 return NotFound();
 
+            // Provjera da odabrano trajanje postoji u šifrarniku
+            if (model.TrajanjeObukeId.HasValue)
+            {
+                var postojiTrajanje = await _dbContext.TRAJANJE_OBUKE
+                    .AnyAsync(x => x.ID == model.TrajanjeObukeId.Value);
+
+                if (!postojiTrajanje)
+                {
+                    TempData["ImportMessage"] = "Odabrano trajanje obuke nije ispravno.";
+
+                    return RedirectToAction(nameof(Details), new
+                    {
+                        id = model.ID,
+                        returnUrl
+                    });
+                }
+            }
+
+            // Ažuriranje podataka predmeta
             entity.NAZIV = model.Naziv.Trim();
-            entity.NAZIV_ENG = string.IsNullOrWhiteSpace(model.NazivEng) ? null : model.NazivEng.Trim();
+
+            entity.NAZIV_ENG = string.IsNullOrWhiteSpace(model.NazivEng)
+                ? null
+                : model.NazivEng.Trim();
+
             entity.POINT_SIFRA = model.PointSifra;
             entity.DATUM_IZMJENE = DateTime.Now;
             entity.PRAKTICNA_OBUKA = model.PrakticnaObuka;
+
+            // NOVO: trajanje važenja obuke
+            entity.TRAJANJE_OBUKE_ID = model.TrajanjeObukeId;
 
             await _dbContext.SaveChangesAsync();
 

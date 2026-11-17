@@ -1,4 +1,5 @@
 ﻿@using SIA.Sapio_LMS.Areas.Student.Models
+@using System.Collections.Generic
 @model TakeTestVM
 
 @{
@@ -6,14 +7,28 @@
 
     var remainingSeconds = Math.Max(
         0,
-        (int)(Model.VrijemeIsteka - DateTime.Now).TotalSeconds
+        (int)Math.Ceiling(
+            (Model.VrijemeIsteka - DateTime.Now).TotalSeconds
+        )
     );
+
+    // Prethodno sačuvani odgovori iz Take() kontrolera.
+    var sacuvaniIzbori =
+        ViewBag.SacuvaniIzbori as Dictionary<int, List<int>>
+        ?? new Dictionary<int, List<int>>();
+
+    var sacuvaniEseji =
+        ViewBag.SacuvaniEseji as Dictionary<int, string>
+        ?? new Dictionary<int, string>();
 }
 
 <!DOCTYPE html>
 <html lang="bs">
 <head>
     <meta charset="utf-8" />
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0" />
 
     <title>@Model.NazivTesta</title>
 
@@ -131,6 +146,11 @@
                 transform: translateY(-1px);
             }
 
+            .answer-option:has(input:checked) {
+                background: #f0f2ff;
+                border-color: #5e72e4;
+            }
+
             .answer-option input {
                 margin-right: 10px;
             }
@@ -189,10 +209,75 @@
             background: linear-gradient( 135deg, #2dce89, #28b97d );
             border: none;
         }
+
+        /* ==========================================
+                   AUTOSAVE STATUS
+                   ========================================== */
+
+        .autosave-status {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 7px;
+            font-size: .85rem;
+            font-weight: 600;
+            margin-top: 7px;
+            min-height: 22px;
+        }
+
+        .autosave-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #8898aa;
+            flex-shrink: 0;
+        }
+
+        .autosave-status.is-saved {
+            color: #198754;
+        }
+
+            .autosave-status.is-saved .autosave-dot {
+                background: #198754;
+            }
+
+        .autosave-status.is-pending {
+            color: #b7791f;
+        }
+
+            .autosave-status.is-pending .autosave-dot {
+                background: #f0ad4e;
+            }
+
+        .autosave-status.is-saving {
+            color: #5e72e4;
+        }
+
+            .autosave-status.is-saving .autosave-dot {
+                background: #5e72e4;
+            }
+
+        .autosave-status.is-error {
+            color: #dc3545;
+        }
+
+            .autosave-status.is-error .autosave-dot {
+                background: #dc3545;
+            }
+
+        .autosave-hint {
+            font-size: .75rem;
+            color: #8898aa;
+            margin-top: 2px;
+        }
     </style>
 </head>
 
 <body>
+
+    <!-- =========================================
+         FULLSCREEN START OVERLAY
+         ========================================= -->
 
     <div id="startOverlay"
          class="start-overlay">
@@ -217,6 +302,10 @@
 
     <div class="container-fluid py-3">
 
+        <!-- =====================================
+             HEADER
+             ===================================== -->
+
         <div class="test-topbar d-flex justify-content-between align-items-center">
 
             <div>
@@ -234,6 +323,7 @@
             </div>
 
             <div class="text-end">
+
                 <div class="text-danger fw-bold">
                     Preostalo vrijeme
                 </div>
@@ -246,9 +336,32 @@
                 <div id="questionProgress"
                      class="text-muted small">
                 </div>
+
+                <!-- NOVO: status automatskog čuvanja -->
+                <div id="autosaveStatus"
+                     class="autosave-status"
+                     role="status"
+                     aria-live="polite">
+
+                    <span class="autosave-dot"></span>
+
+                    <span id="autosaveStatusText">
+                        Automatsko čuvanje uključeno
+                    </span>
+
+                </div>
+
+                <div class="autosave-hint">
+                    Odgovori se čuvaju tokom polaganja.
+                </div>
+
             </div>
 
         </div>
+
+        <!-- =====================================
+             TEST FORM
+             ===================================== -->
 
         <form id="testForm"
               action="/Student/Tests/Submit/@Model.PolaganjeId"
@@ -260,6 +373,11 @@
                    name="id"
                    value="@Model.PolaganjeId" />
 
+            <input type="hidden"
+                   id="autoSubmitted"
+                   name="autoSubmitted"
+                   value="N" />
+
             <div class="question-card">
 
                 <div>
@@ -268,14 +386,32 @@
                     {
                         var pitanje = Model.Pitanja[i];
 
-                        var tip = (
-                        pitanje.TipPitanjaSifra ?? ""
-                        )
+                        var tip = (pitanje.TipPitanjaSifra ?? "")
                         .Trim()
                         .ToUpper();
 
+                        // NOVO:
+                        // Učitavamo ranije označene odgovore.
+                        var odabraniIds =
+                        sacuvaniIzbori.TryGetValue(
+                        pitanje.PolaganjePitanjeId,
+                        out var spremljeniIds)
+                        ? spremljeniIds
+                        : new List<int>();
+
+                        // NOVO:
+                        // Učitavamo ranije sačuvan esej.
+                        var sacuvaniEsej =
+                        sacuvaniEseji.TryGetValue(
+                        pitanje.PolaganjePitanjeId,
+                        out var spremljeniEsej)
+                        ? spremljeniEsej
+                        : "";
+
                         <div class="question-pane @(i == 0 ? "active" : "")"
-                             data-index="@i">
+                             data-index="@i"
+                             data-question-id="@pitanje.PolaganjePitanjeId"
+                             data-tip="@tip">
 
                             <div class="question-stage">
 
@@ -298,48 +434,44 @@
 
                                         <img src="@Url.Content(pitanje.SlikaPutanja)"
                                              alt="@(string.IsNullOrWhiteSpace(pitanje.SlikaNaziv)
-                                                ? "Slika pitanja"
-                                                : pitanje.SlikaNaziv)"
+                                                                                              ? "Slika pitanja"
+                                                                                              : pitanje.SlikaNaziv)"
                                      class="question-image" />
 
                                     </div>
                                                         }
 
+
                                 <div class="answers-wrap">
 
-                                    @if (tip == "SINGLE_CHOICE" ||
-                                                                    tip == "SINGLE")
+                                    @if (tip == "SINGLE_CHOICE" || tip == "SINGLE")
                                     {
-                                        foreach (
-                                        var odgovor in pitanje.Odgovori
-                                        .OrderBy(x => x.Redoslijed))
+                                        foreach (var odgovor in pitanje.Odgovori.OrderBy(x => x.Redoslijed))
                                         {
                                             <label class="answer-option d-block">
 
                                                 <input class="form-check-input"
                                                        type="radio"
                                                        name="answers[@pitanje.PolaganjePitanjeId]"
-                                                       value="@odgovor.TestPitanjeOdgovorId" />
+                                                       value="@odgovor.TestPitanjeOdgovorId"
+                                                       checked="@(odabraniIds.Contains(odgovor.TestPitanjeOdgovorId))" />
 
                                                 @odgovor.TekstOdgovora
 
                                             </label>
                                         }
                                     }
-                                    else if (
-                                    tip == "MULTIPLE_CHOICE" ||
-                                    tip == "MULTIPLE")
+                                    else if (tip == "MULTIPLE_CHOICE" || tip == "MULTIPLE")
                                     {
-                                        foreach (
-                                        var odgovor in pitanje.Odgovori
-                                        .OrderBy(x => x.Redoslijed))
+                                        foreach (var odgovor in pitanje.Odgovori.OrderBy(x => x.Redoslijed))
                                         {
                                             <label class="answer-option d-block">
 
                                                 <input class="form-check-input"
                                                        type="checkbox"
                                                        name="answers[@pitanje.PolaganjePitanjeId]"
-                                                       value="@odgovor.TestPitanjeOdgovorId" />
+                                                       value="@odgovor.TestPitanjeOdgovorId"
+                                                       checked="@(odabraniIds.Contains(odgovor.TestPitanjeOdgovorId))" />
 
                                                 @odgovor.TekstOdgovora
 
@@ -351,7 +483,7 @@
                                         <textarea class="form-control essay-answer"
                                           rows="8"
                                           name="essayAnswers[@pitanje.PolaganjePitanjeId]"
-                                          placeholder="Unesite vaš odgovor..."></textarea>
+                                          placeholder="Unesite vaš odgovor...">@sacuvaniEsej</textarea>
                                     }
                                     else
                                     {
@@ -362,12 +494,17 @@
 
                                 </div>
 
+
                             </div>
 
                         </div>
                     }
 
                 </div>
+
+                <!-- =================================
+                     NAVIGACIJA
+                     ================================= -->
 
                 <div class="d-flex justify-content-between align-items-center test-nav-actions">
 
@@ -420,20 +557,482 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
+
+        // ==========================================
+        // 1. OSNOVNE VARIJABLE
+        // ==========================================
+
         let currentIndex = 0;
-        let totalQuestions = @Model.Pitanja.Count;
-        let remainingSeconds = @remainingSeconds;
+
+        const totalQuestions = @Model.Pitanja.Count;
+
+        const polaganjeId = @Model.PolaganjeId;
+
+        const saveAnswerUrl =
+            '@Url.Action("SaveAnswer", "Tests", new { area = "Student" })';
+
+        const antiForgeryToken = document.querySelector(
+            '#testForm input[name="__RequestVerificationToken"]'
+        ).value;
+
         let testSubmitted = false;
 
+        // Vrijeme računamo prema stvarno proteklom
+        // vremenu, a ne samo brojanjem intervala.
+        const timerDeadline =
+            Date.now() + (@remainingSeconds * 1000);
+
+        // ==========================================
+        // 2. AUTOSAVE RED ZA SLANJE
+        // ==========================================
+        //
+        // U jednom trenutku šaljemo samo jedan
+        // autosave zahtjev.
+        //
+        // Ako student promijeni odgovor dok se
+        // prethodni snima, u redu ostaje najnovija
+        // verzija tog pitanja.
+        // ==========================================
+
+        const saveQueue = new Map();
+
+        const essayTimers = new Map();
+
+        let savingInProgress = false;
+
+        let retryTimer = null;
+
+        let savingStopped = false;
+
+        let saveRevision = 0;
+
+        let hasSavedAnswer = false;
+
+        // ==========================================
+        // 3. STATUS AUTOSAVEA
+        // ==========================================
+
+        function setSaveStatus(type, message) {
+
+            const status = $('#autosaveStatus');
+
+            status.removeClass(
+                'is-saved is-pending is-saving is-error'
+            );
+
+            if (type) {
+                status.addClass('is-' + type);
+            }
+
+            $('#autosaveStatusText').text(message);
+        }
+
+        // ==========================================
+        // 4. PRIKUPLJANJE TRENUTNIH ODGOVORA
+        // ==========================================
+
+        function getQuestionData($pane) {
+
+            const questionId = Number(
+                $pane.attr('data-question-id')
+            );
+
+            const selectedAnswerIds = $pane
+                .find(
+                    'input[type="radio"]:checked, ' +
+                    'input[type="checkbox"]:checked'
+                )
+                .map(function () {
+                    return Number(this.value);
+                })
+                .get();
+
+            const $essay = $pane.find('.essay-answer');
+
+            const essayAnswer = $essay.length
+                ? $essay.val()
+                : null;
+
+            return {
+                __RequestVerificationToken: antiForgeryToken,
+                polaganjeId: polaganjeId,
+                polaganjePitanjeId: questionId,
+                selectedAnswerIds: selectedAnswerIds,
+                essayAnswer: essayAnswer
+            };
+        }
+
+        // ==========================================
+        // 5. STAVLJANJE ODGOVORA U RED ZA SNIMANJE
+        // ==========================================
+
+        function queueQuestionSave($pane) {
+
+            if (testSubmitted || savingStopped)
+                return;
+
+            if (!$pane || !$pane.length)
+                return;
+
+            const data = getQuestionData($pane);
+
+            const questionId = data.polaganjePitanjeId;
+
+            // Svaka promjena dobija novu verziju.
+            saveRevision++;
+
+            // Map.set zamjenjuje prethodno čekajuće
+            // stanje ovog pitanja novim stanjem.
+            saveQueue.set(questionId, {
+                revision: saveRevision,
+                data: data
+            });
+
+            setSaveStatus(
+                'pending',
+                'Odgovor čeka snimanje...'
+            );
+
+            processSaveQueue();
+        }
+
+        // ==========================================
+        // 6. SLANJE AUTOSAVE ZAHTJEVA
+        // ==========================================
+
+        function processSaveQueue() {
+
+            if (savingInProgress ||
+                savingStopped ||
+                testSubmitted ||
+                retryTimer !== null ||
+                saveQueue.size === 0) {
+
+                return;
+            }
+
+            // Uzimamo prvi odgovor iz reda.
+            const first = saveQueue.entries().next().value;
+
+            if (!first)
+                return;
+
+            const questionId = first[0];
+
+            const entry = first[1];
+
+            savingInProgress = true;
+
+            setSaveStatus(
+                'saving',
+                'Snimanje odgovora...'
+            );
+
+            $.ajax({
+                url: saveAnswerUrl,
+                type: 'POST',
+                data: entry.data,
+
+                // Lista selectedAnswerIds mora se
+                // poslati kao ponovljeni parametar,
+                // što ASP.NET Core može vezati na List<int>.
+                traditional: true,
+
+                timeout: 12000
+            })
+            .done(function (response) {
+
+                if (!response || response.success !== true) {
+
+                    setSaveStatus(
+                        'error',
+                        'Odgovor nije potvrđen kao sačuvan.'
+                    );
+
+                    scheduleRetry();
+                    return;
+                }
+
+                hasSavedAnswer = true;
+
+                // Ako student nije mijenjao odgovor
+                // dok je zahtjev trajao, uklanjamo
+                // ga iz reda.
+                //
+                // Ako jeste, u redu ostaje novija
+                // verzija koju šaljemo sljedeću.
+                const latest = saveQueue.get(questionId);
+
+                if (latest &&
+                    latest.revision === entry.revision) {
+
+                    saveQueue.delete(questionId);
+                }
+            })
+            .fail(function (xhr) {
+
+                // 409: polaganje više nije aktivno.
+                // 400/401/403/404: greške koje
+                // ponavljanjem istog zahtjeva
+                // ne možemo automatski otkloniti.
+                if ([400, 401, 403, 404, 409]
+                    .includes(xhr.status)) {
+
+                    savingStopped = true;
+
+                    const message =
+                        xhr.responseJSON?.message ||
+                        'Snimanje odgovora nije dozvoljeno.';
+
+                    setSaveStatus(
+                        'error',
+                        message
+                    );
+
+                    return;
+                }
+
+                // Privremeni problem: offline,
+                // timeout ili greška servera.
+                setSaveStatus(
+                    'error',
+                    'Nije sačuvano – pokušavamo ponovo.'
+                );
+
+                scheduleRetry();
+            })
+            .always(function () {
+
+                savingInProgress = false;
+
+                if (!savingStopped &&
+                    !testSubmitted &&
+                    retryTimer === null) {
+
+                    if (saveQueue.size > 0) {
+
+                        processSaveQueue();
+
+                    } else if (hasSavedAnswer) {
+
+                        setSaveStatus(
+                            'saved',
+                            'Svi odgovori sačuvani'
+                        );
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 7. PONOVNO SLANJE NAKON GREŠKE
+        // ==========================================
+
+        function scheduleRetry() {
+
+            if (retryTimer !== null ||
+                testSubmitted ||
+                savingStopped) {
+
+                return;
+            }
+
+            retryTimer = setTimeout(function () {
+
+                retryTimer = null;
+
+                processSaveQueue();
+
+            }, 5000);
+        }
+
+        // Kada se browser ponovo poveže,
+        // odmah pokušavamo snimiti čekajuće odgovore.
+        window.addEventListener('online', function () {
+
+            if (retryTimer !== null) {
+                clearTimeout(retryTimer);
+                retryTimer = null;
+            }
+
+            if (!savingStopped && !testSubmitted) {
+
+                if (saveQueue.size > 0) {
+                    processSaveQueue();
+                }
+            }
+        });
+
+        window.addEventListener('offline', function () {
+
+            if (!testSubmitted) {
+                setSaveStatus(
+                    'error',
+                    'Nema konekcije – izmjene možda nisu sačuvane.'
+                );
+            }
+        });
+
+        // ==========================================
+        // 8. SINGLE I MULTIPLE CHOICE AUTOSAVE
+        // ==========================================
+        //
+        // Svaki klik na radio/checkbox šalje
+        // trenutno stanje konkretnog pitanja.
+        // ==========================================
+
+        $('#testForm').on(
+            'change',
+            'input[type="radio"], input[type="checkbox"]',
+            function () {
+
+                if (testSubmitted)
+                    return;
+
+                const $pane = $(this).closest('.question-pane');
+
+                queueQuestionSave($pane);
+            }
+        );
+
+        // ==========================================
+        // 9. ESSAY AUTOSAVE
+        // ==========================================
+        //
+        // Ne šaljemo zahtjev za svaki karakter.
+        // Snimamo 1,5 sekundi nakon posljednjeg unosa.
+        // ==========================================
+
+        function scheduleEssaySave($pane) {
+
+            if (testSubmitted || savingStopped)
+                return;
+
+            const questionId = Number(
+                $pane.attr('data-question-id')
+            );
+
+            if (essayTimers.has(questionId)) {
+
+                clearTimeout(essayTimers.get(questionId));
+            }
+
+            setSaveStatus(
+                'pending',
+                'Esejski odgovor čeka snimanje...'
+            );
+
+            const timer = setTimeout(function () {
+
+                essayTimers.delete(questionId);
+
+                queueQuestionSave($pane);
+
+            }, 1500);
+
+            essayTimers.set(questionId, timer);
+        }
+
+        $('#testForm').on(
+            'input',
+            '.essay-answer',
+            function () {
+
+                scheduleEssaySave(
+                    $(this).closest('.question-pane')
+                );
+            }
+        );
+
+        // Kada student napusti polje eseja,
+        // ne čekamo završetak debounce intervala.
+        $('#testForm').on(
+            'blur',
+            '.essay-answer',
+            function () {
+
+                const $pane = $(this).closest('.question-pane');
+
+                flushEssayForPane($pane);
+            }
+        );
+
+        function flushEssayForPane($pane) {
+
+            const questionId = Number(
+                $pane.attr('data-question-id')
+            );
+
+            if (!essayTimers.has(questionId))
+                return;
+
+            clearTimeout(essayTimers.get(questionId));
+
+            essayTimers.delete(questionId);
+
+            queueQuestionSave($pane);
+        }
+
+        function flushAllEssays() {
+
+            $('.question-pane').each(function () {
+
+                flushEssayForPane($(this));
+            });
+        }
+
+        // Kada student prebaci browser u pozadinu,
+        // pokušavamo odmah snimiti tekst eseja.
+        document.addEventListener(
+            'visibilitychange',
+            function () {
+
+                if (document.visibilityState === 'hidden' &&
+                    !testSubmitted) {
+
+                    flushAllEssays();
+                }
+            }
+        );
+
+        // ==========================================
+        // 10. FULLSCREEN
+        // ==========================================
+
         function requestFullscreenMode() {
+
             const el = document.documentElement;
 
             if (el.requestFullscreen) {
-                el.requestFullscreen();
+
+                const request = el.requestFullscreen();
+
+                if (request &&
+                    typeof request.catch === 'function') {
+
+                    request.catch(function () {
+                        // Browser može odbiti fullscreen.
+                    });
+                }
             }
         }
 
+        $('#startFullscreenBtn').on(
+            'click',
+            function () {
+
+                requestFullscreenMode();
+
+                $('#startOverlay').fadeOut(200);
+            }
+        );
+
+        // ==========================================
+        // 11. PRIKAZ PITANJA
+        // ==========================================
+
         function showQuestion(index) {
+
             $('.question-pane').removeClass('active');
 
             $('.question-pane[data-index="' + index + '"]')
@@ -462,49 +1061,23 @@
             );
         }
 
-        function updateTimer() {
-            let hours =
-                Math.floor(remainingSeconds / 3600);
-
-            let minutes =
-                Math.floor(
-                    (remainingSeconds % 3600) / 60
-                );
-
-            let seconds =
-                remainingSeconds % 60;
-
-            $('#testTimer').text(
-                String(hours).padStart(2, '0') +
-                ':' +
-                String(minutes).padStart(2, '0') +
-                ':' +
-                String(seconds).padStart(2, '0')
-            );
-
-            if (remainingSeconds <= 0) {
-                testSubmitted = true;
-                $('#testForm').submit();
-                return;
-            }
-
-            remainingSeconds--;
-        }
-
-        $('#startFullscreenBtn').on(
-            'click',
-            function () {
-                requestFullscreenMode();
-
-                $('#startOverlay').fadeOut(200);
-            }
-        );
+        // ==========================================
+        // 12. NAVIGACIJA
+        // ==========================================
 
         $('#nextBtn').on(
             'click',
             function () {
+
+                if (testSubmitted)
+                    return;
+
+                flushAllEssays();
+
                 if (currentIndex < totalQuestions - 1) {
+
                     currentIndex++;
+
                     showQuestion(currentIndex);
                 }
             }
@@ -513,16 +1086,56 @@
         $('#prevBtn').on(
             'click',
             function () {
+
+                if (testSubmitted)
+                    return;
+
+                flushAllEssays();
+
                 if (currentIndex > 0) {
+
                     currentIndex--;
+
                     showQuestion(currentIndex);
                 }
             }
         );
 
+        // ==========================================
+        // 13. ZAVRŠNO SLANJE TESTA
+        // ==========================================
+
+        function submitFinalTest(isAutomatic) {
+
+            if (testSubmitted)
+                return;
+
+            // Posljednje izmjene eseja već su
+            // u formi koja se predaje serveru.
+            testSubmitted = true;
+
+            $('#autoSubmitted').val(
+                isAutomatic ? 'Y' : 'N'
+            );
+
+            $('#submitTestBtn').prop('disabled', true);
+            $('#prevBtn').prop('disabled', true);
+            $('#nextBtn').prop('disabled', true);
+
+            $('#testForm').submit();
+        }
+
+        // ==========================================
+        // 14. RUČNO ZAVRŠAVANJE TESTA
+        // ==========================================
+
         $('#submitTestBtn').on(
             'click',
             function () {
+
+                if (testSubmitted)
+                    return;
+
                 Swal.fire({
                     title: 'Završiti test?',
                     text: 'Nakon potvrde više nećete moći mijenjati odgovore.',
@@ -531,18 +1144,64 @@
                     confirmButtonText: 'Završi test',
                     cancelButtonText: 'Odustani'
                 }).then((result) => {
-                    if (result.isConfirmed) {
-                        testSubmitted = true;
 
-                        $('#testForm').submit();
+                    if (result.isConfirmed) {
+
+                        submitFinalTest(false);
                     }
                 });
             }
         );
 
+        // ==========================================
+        // 15. TIMER
+        // ==========================================
+
+        function updateTimer() {
+
+            // Računamo preostalo vrijeme prema
+            // stvarno proteklom vremenu.
+            const remainingSeconds = Math.max(
+                0,
+                Math.ceil(
+                    (timerDeadline - Date.now()) / 1000
+                )
+            );
+
+            const hours = Math.floor(
+                remainingSeconds / 3600
+            );
+
+            const minutes = Math.floor(
+                (remainingSeconds % 3600) / 60
+            );
+
+            const seconds = remainingSeconds % 60;
+
+            $('#testTimer').text(
+                String(hours).padStart(2, '0') + ':' +
+                String(minutes).padStart(2, '0') + ':' +
+                String(seconds).padStart(2, '0')
+            );
+
+            // Vrijeme je isteklo.
+            // Predajemo trenutne odgovore iz forme.
+            if (remainingSeconds <= 0) {
+
+                submitFinalTest(true);
+
+                return;
+            }
+        }
+
+        // ==========================================
+        // 16. FULLSCREEN ZAŠTITA
+        // ==========================================
+
         document.addEventListener(
             'fullscreenchange',
             function () {
+
                 if (!document.fullscreenElement &&
                     !testSubmitted) {
 
@@ -553,9 +1212,10 @@
                         allowOutsideClick: false,
                         allowEscapeKey: false,
                         confirmButtonText: 'Vrati fullscreen'
-                    }).then(() =>
-                        requestFullscreenMode()
-                    );
+                    }).then(() => {
+
+                        requestFullscreenMode();
+                    });
                 }
             }
         );
@@ -565,13 +1225,19 @@
             e => e.preventDefault()
         );
 
+        // ==========================================
+        // 17. INICIJALIZACIJA
+        // ==========================================
+
         showQuestion(0);
+
         updateTimer();
 
         setInterval(
             updateTimer,
             1000
         );
+
     </script>
 
 </body>

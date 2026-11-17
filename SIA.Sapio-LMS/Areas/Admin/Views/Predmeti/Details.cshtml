@@ -79,6 +79,23 @@
                     <span asp-validation-for="PrakticnaObuka" class="text-danger"></span>
                 </div>
 
+                <div class="col-md-12 mb-3">
+                    <label asp-for="TrajanjeObukeId" class="form-label">
+                        Trajanje važenja obuke:
+                    </label>
+
+                    <select asp-for="TrajanjeObukeId"
+                            asp-items="Model.TrajanjaObuke"
+                            class="form-control">
+
+                        <option value="">-- Nije definisano --</option>
+
+                    </select>
+
+                    <span asp-validation-for="TrajanjeObukeId"
+                          class="text-danger"></span>
+                </div>
+
                 @* <div class="col-md-4 mb-3">
                     <label asp-for="PointSifra" class="form-label">POINT šifra</label>
                     <input asp-for="PointSifra" class="form-control" type="number" />

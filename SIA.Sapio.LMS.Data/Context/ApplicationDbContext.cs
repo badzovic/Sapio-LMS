@@ -19,6 +19,7 @@ namespace SIA.Sapio.LMS.Data.Context
         public DbSet<RegistrationToken> REGISTRATION_TOKENS { get; set; }
         public DbSet<VrstaPrograma> VRSTE_PROGRAMA { get; set; }
         public DbSet<Predmet> PREDMETI { get; set; }
+        public DbSet<TrajanjeObuke> TRAJANJE_OBUKE { get; set; }
         public DbSet<PredmetInstruktor> PREDMET_INSTRUKTORI { get; set; }
         public DbSet<PredmetMaterijal> PREDMET_MATERIJALI { get; set; }
         public DbSet<TipPitanja> TIPOVI_PITANJA { get; set; }
@@ -40,6 +41,8 @@ namespace SIA.Sapio.LMS.Data.Context
         public DbSet<EvidencijaSinhronizacijeKorisnika> EVIDENCIJA_SINHRONIZACIJE_KORISNIKA { get; set; }
         public DbSet<EvidencijaDeaktivacijeKorisnika> EVIDENCIJA_DEAKTIVACIJE_KORISNIKA { get; set; }
         public DbSet<KorisnikPredmet> KORISNIK_PREDMETI { get; set; }
+
+        public DbSet<OstalaObukaMatrica> OSTALE_OBUKE_MATRICA { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

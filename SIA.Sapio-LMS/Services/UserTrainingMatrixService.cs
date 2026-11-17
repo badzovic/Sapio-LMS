@@ -18,12 +18,21 @@ namespace SIA.Sapio_LMS.Services
             _dbContext = dbContext;
         }
 
+
+
         public async Task<UserTrainingMatrixVM?> GetForRadnikAsync(int? accessKey)
         {
             if (!accessKey.HasValue || accessKey.Value <= 0)
                 return null;
 
-            // 1. Postojeći API poziv za matricu radnika
+            var now = DateTime.Now;
+            var danas = now.Date;
+            var granicaIsteka = danas.AddDays(60);
+
+            // ============================================================
+            // 1. DOHVAT V3 MATRICE RADNIKA
+            // ============================================================
+
             var matrixDto = await _v3MatrixApiService
                 .GetMatrixByRadnikAsync(accessKey.Value);
 
@@ -32,7 +41,10 @@ namespace SIA.Sapio_LMS.Services
 
             var programIds = matrixDto.ProgramIds ?? new List<int>();
 
-            // 2. Postojeće povezivanje V3 programa i LMS predmeta
+            // ============================================================
+            // 2. POVEZIVANJE V3 PROGRAMA I LMS PREDMETA
+            // ============================================================
+
             var sviPredmeti = await _dbContext.PREDMETI
                 .AsNoTracking()
                 .Where(p => p.V3_ID_OBUKE.HasValue)
@@ -54,22 +66,59 @@ namespace SIA.Sapio_LMS.Services
                 })
                 .ToList();
 
-            // 3. Pronalazimo lokalnog LMS korisnika
+            // ============================================================
+            // 3. LOKALNI LMS KORISNIK
+            // ============================================================
+
             var lokalniKorisnikId = await _dbContext.KORISNICI
                 .AsNoTracking()
                 .Where(k => k.ACCESS_KEY == accessKey.Value)
                 .Select(k => (int?)k.ID)
                 .FirstOrDefaultAsync();
 
-            var danas = DateTime.Today;
-            var granicaIsteka = danas.AddDays(60);
+            // ============================================================
+            // 4. KLASE TESTOVA
+            // ============================================================
 
-            // 4. Popunjavanje statusa za svaki predmet
+            var klaseTestova = await _dbContext.TEST_KLASE
+                .AsNoTracking()
+                .Where(x =>
+                    x.AKTIVNO == "Y" &&
+                    (x.SIFRA == "STICANJE" || x.SIFRA == "OBNOVA"))
+                .Select(x => new
+                {
+                    x.ID,
+                    x.SIFRA
+                })
+                .ToListAsync();
+
+            var klasaSticanjeId = klaseTestova
+                .Where(x => x.SIFRA == "STICANJE")
+                .Select(x => (int?)x.ID)
+                .FirstOrDefault();
+
+            var klasaObnovaId = klaseTestova
+                .Where(x => x.SIFRA == "OBNOVA")
+                .Select(x => (int?)x.ID)
+                .FirstOrDefault();
+
+            // ============================================================
+            // 5. OBRADA SVIH PREDMETA IZ V3 MATRICE
+            // ============================================================
+
             foreach (var predmet in predmeti)
             {
-                // -----------------------------------------
-                // V3 STATUS OBUKE
-                // -----------------------------------------
+                // Početne vrijednosti za ručnu dodjelu
+
+                predmet.PrikaziDugmeDodjele = false;
+                predmet.MozeRucnaDodjela = false;
+                predmet.PreporucenaKlasaTesta = null;
+                predmet.RazlogNemoguceDodjele = null;
+                predmet.PotrebnaIntervencijaAdmina = false;
+
+                // --------------------------------------------------------
+                // 5.1. V3 STATUS OBUKE
+                // --------------------------------------------------------
 
                 if (predmet.V3IdObuke.HasValue)
                 {
@@ -91,9 +140,11 @@ namespace SIA.Sapio_LMS.Services
                         predmet.V3Isteklo = v3Radnik.Isteklo;
 
                         predmet.V3DatumVaziDo = v3Radnik.DatumVaziDo;
-                        predmet.V3DanaDoIsteka = v3Radnik.DatumVaziDo.HasValue
-                            ? (v3Radnik.DatumVaziDo.Value.Date - danas).Days
-                            : v3Radnik.DanaDoIsteka;
+
+                        predmet.V3DanaDoIsteka =
+                            v3Radnik.DatumVaziDo.HasValue
+                                ? (v3Radnik.DatumVaziDo.Value.Date - danas).Days
+                                : v3Radnik.DanaDoIsteka;
 
                         if (v3Radnik.Isteklo ||
                             (v3Radnik.DatumVaziDo.HasValue &&
@@ -120,18 +171,55 @@ namespace SIA.Sapio_LMS.Services
                     }
                 }
 
-                // -----------------------------------------
-                // LMS STATUS TESTIRANJA
-                // -----------------------------------------
+                // --------------------------------------------------------
+                // 5.2. ODREĐIVANJE KLASE TESTA PREMA V3
+                // --------------------------------------------------------
+                //
+                // NEMA EVIDENCIJE  -> STICANJE
+                // OBUKA ISTEKLA   -> STICANJE
+                // ISTIČE <= 60    -> OBNOVA
+                // VAŽI > 60       -> NEMA DODJELE
+                //
+                // Ne koristimo TRAJANJE_OBUKE iz LMS baze.
+                // Za V3 matricu mjerodavni su podaci iz V3 API-ja.
+                // --------------------------------------------------------
+
+                if (predmet.V3Status == "Nema evidencije" ||
+                    predmet.V3Status == "Obuka istekla")
+                {
+                    predmet.PreporucenaKlasaTesta = "STICANJE";
+                }
+                else if (predmet.V3Status == "Uskoro ističe" &&
+                         predmet.V3DanaDoIsteka.HasValue &&
+                         predmet.V3DanaDoIsteka.Value >= 0 &&
+                         predmet.V3DanaDoIsteka.Value <= 60)
+                {
+                    predmet.PreporucenaKlasaTesta = "OBNOVA";
+                }
+                else
+                {
+                    predmet.RazlogNemoguceDodjele =
+                        "Obuka trenutno ne zahtijeva novu dodjelu.";
+                }
+
+                // --------------------------------------------------------
+                // 5.3. LMS STATUS TESTIRANJA
+                // --------------------------------------------------------
 
                 if (!lokalniKorisnikId.HasValue)
                 {
                     predmet.LmsStatus = "Korisnik nije povezan s LMS-om";
+
+                    predmet.RazlogNemoguceDodjele =
+                        "Nije pronađen povezani LMS korisnik.";
+
                     continue;
                 }
 
-                // Posljednja dodjela za ovaj predmet i korisnika
-                var dodjela = await _dbContext.DODIJELJENI_TESTOVI
+                // Sve prethodne dodjele korisnika za ovaj predmet.
+                // Uključujemo sve testove istog predmeta.
+
+                var sveDodjele = await _dbContext.DODIJELJENI_TESTOVI
                     .AsNoTracking()
                     .Where(x =>
                         x.KORISNIK_ID == lokalniKorisnikId.Value &&
@@ -144,75 +232,263 @@ namespace SIA.Sapio_LMS.Services
                         x.TEST_ID,
                         x.DATUM_DODJELE,
                         x.ROK_ZA_POLAGANJE,
-                        x.AKTIVNO
+                        x.AKTIVNO,
+                        x.STATUS
                     })
-                    .FirstOrDefaultAsync();
-
-                if (dodjela == null)
-                {
-                    predmet.LmsStatus = "Nema dodijeljenog testa";
-                    continue;
-                }
-
-                predmet.LmsDodjelaId = dodjela.ID;
-                predmet.LmsTestId = dodjela.TEST_ID;
-
-                predmet.LmsDatumDodjele = dodjela.DATUM_DODJELE;
-                predmet.LmsRokZaPolaganje = dodjela.ROK_ZA_POLAGANJE;
-
-                // Pokušaji nastali nakon posljednje dodjele
-                var pokusaji = await _dbContext.POLAGANJE_TESTA
-                    .AsNoTracking()
-                    .Where(x =>
-                        x.KORISNIK_ID == lokalniKorisnikId.Value &&
-                        x.TEST_ID == dodjela.TEST_ID &&
-                        x.DATUM_POCETKA >= dodjela.DATUM_DODJELE)
-                    .OrderByDescending(x => x.DATUM_POCETKA)
                     .ToListAsync();
 
-                predmet.LmsBrojPokusaja = pokusaji.Count;
+                var posljednjaDodjela = sveDodjele.FirstOrDefault();
 
-                predmet.LmsNajboljiProcenat = pokusaji
-                    .Where(x => x.PROCENAT.HasValue)
-                    .Select(x => x.PROCENAT)
-                    .DefaultIfEmpty()
-                    .Max();
-
-                // Status određujemo prema podacima o dodjeli
-                // i pokušajima polaganja.
-
-                if (dodjela.AKTIVNO != "Y")
+                if (posljednjaDodjela == null)
                 {
-                    predmet.LmsStatus = "Neaktivna dodjela";
-                }
-                else if (pokusaji.Any(x => x.IS_PASSED == "Y"))
-                {
-                    predmet.LmsStatus = "Položen u LMS-u";
-                }
-                else if (pokusaji.Any(x => x.STATUS == "IN_PROGRESS"))
-                {
-                    predmet.LmsStatus = "Polaganje u toku";
-                }
-                else if (pokusaji.Any(x => x.STATUS == "PENDING_REVIEW"))
-                {
-                    predmet.LmsStatus = "Na ocjenjivanju";
-                }
-                else if (dodjela.ROK_ZA_POLAGANJE.HasValue &&
-                         dodjela.ROK_ZA_POLAGANJE.Value < DateTime.Now)
-                {
-                    predmet.LmsStatus = "Rok testa istekao";
-                }
-                else if (pokusaji.Any(x => x.IS_PASSED == "N"))
-                {
-                    predmet.LmsStatus = "Nije položen u LMS-u";
+                    predmet.LmsStatus = "Nema dodijeljenog testa";
                 }
                 else
                 {
-                    predmet.LmsStatus = "Test dodijeljen";
+                    predmet.LmsDodjelaId = posljednjaDodjela.ID;
+                    predmet.LmsTestId = posljednjaDodjela.TEST_ID;
+
+                    predmet.LmsDatumDodjele =
+                        posljednjaDodjela.DATUM_DODJELE;
+
+                    predmet.LmsRokZaPolaganje =
+                        posljednjaDodjela.ROK_ZA_POLAGANJE;
+
+                    // Pokušaje povezujemo direktno preko ID-a dodjele.
+
+                    var pokusaji = await _dbContext.POLAGANJE_TESTA
+                        .AsNoTracking()
+                        .Where(x =>
+                            x.DODIJELJENI_TEST_ID == posljednjaDodjela.ID)
+                        .OrderByDescending(x => x.DATUM_POCETKA)
+                        .ThenByDescending(x => x.ID)
+                        .ToListAsync();
+
+                    predmet.LmsBrojPokusaja = pokusaji
+                        .Count(x => x.STATUS != "CANCELLED");
+
+                    predmet.LmsNajboljiProcenat = pokusaji
+                        .Where(x =>
+                            x.STATUS != "CANCELLED" &&
+                            x.PROCENAT.HasValue)
+                        .Select(x => x.PROCENAT)
+                        .DefaultIfEmpty()
+                        .Max();
+
+                    if (posljednjaDodjela.AKTIVNO != "Y")
+                    {
+                        predmet.LmsStatus = "Neaktivna dodjela";
+                    }
+                    else if (pokusaji.Any(x => x.IS_PASSED == "Y"))
+                    {
+                        predmet.LmsStatus = "Položen u LMS-u";
+                    }
+                    else if (pokusaji.Any(x =>
+                                 x.STATUS == "IN_PROGRESS" &&
+                                 x.VRIJEME_ISTEKA >= now))
+                    {
+                        predmet.LmsStatus = "Polaganje u toku";
+                    }
+                    else if (pokusaji.Any(x =>
+                                 x.STATUS == "PENDING_REVIEW"))
+                    {
+                        predmet.LmsStatus = "Na ocjenjivanju";
+                    }
+                    else if (
+                        posljednjaDodjela.ROK_ZA_POLAGANJE.HasValue &&
+                        posljednjaDodjela.ROK_ZA_POLAGANJE.Value < now)
+                    {
+                        predmet.LmsStatus = "Rok testa istekao";
+                    }
+                    else if (pokusaji.Any(x => x.IS_PASSED == "N"))
+                    {
+                        predmet.LmsStatus = "Nije položen u LMS-u";
+                    }
+                    else
+                    {
+                        predmet.LmsStatus = "Test dodijeljen";
+                    }
                 }
+
+                // ========================================================
+                // 6. PROVJERA MOGUĆNOSTI RUČNE DODJELE
+                // ========================================================
+
+                // 6.1. Da li V3 uopće zahtijeva novu obuku?
+
+                if (string.IsNullOrWhiteSpace(
+                        predmet.PreporucenaKlasaTesta))
+                {
+                    // Obuka važi više od 60 dana
+                    // ili V3 status nije pouzdano utvrđen.
+                    // Dugme se ne prikazuje.
+
+                    continue;
+                }
+
+                // 6.2. Predmet mora biti aktivan.
+
+                if (predmet.Aktivan != "Y")
+                {
+                    predmet.RazlogNemoguceDodjele =
+                        "Predmet nije aktivan.";
+
+                    continue;
+                }
+
+                // --------------------------------------------------------
+                // 6.3. PROVJERA VAŽEĆIH DODJELA
+                // --------------------------------------------------------
+                //
+                // Ako postoji aktivna dodjela čiji rok još traje,
+                // ne prikazujemo dugme.
+                //
+                // Provjera je na nivou PREDMETA, ne TEST_ID-a.
+                //
+                // Ako je rok istekao, prethodna dodjela više
+                // ne blokira ručnu administratorsku intervenciju.
+                // --------------------------------------------------------
+
+                var imaVazecuDodjelu = sveDodjele.Any(x =>
+                    x.AKTIVNO == "Y" &&
+                    (
+                        !x.ROK_ZA_POLAGANJE.HasValue ||
+                        x.ROK_ZA_POLAGANJE.Value >= now
+                    ));
+
+                if (imaVazecuDodjelu)
+                {
+                    predmet.RazlogNemoguceDodjele =
+                        "Korisnik već ima dodijeljen test za ovaj predmet " +
+                        "i rok za polaganje još traje.";
+
+                    continue;
+                }
+
+                // --------------------------------------------------------
+                // 6.4. PROVJERA NERIJEŠENIH POLAGANJA
+                // --------------------------------------------------------
+                //
+                // Ne dozvoljavamo dodjelu dok postoji aktivno
+                // polaganje ili polaganje koje čeka ocjenjivanje.
+                // --------------------------------------------------------
+
+                var imaNerijesenoPolaganje =
+                    await _dbContext.POLAGANJE_TESTA
+                        .AsNoTracking()
+                        .AnyAsync(x =>
+                            x.KORISNIK_ID == lokalniKorisnikId.Value &&
+                            x.Test.PREDMET_ID == predmet.PredmetId &&
+                            (
+                                (
+                                    x.STATUS == "IN_PROGRESS" &&
+                                    x.VRIJEME_ISTEKA >= now
+                                ) ||
+                                x.STATUS == "PENDING_REVIEW"
+                            ));
+
+                if (imaNerijesenoPolaganje)
+                {
+                    predmet.RazlogNemoguceDodjele =
+                        "Korisnik ima polaganje u toku ili pokušaj " +
+                        "koji čeka ocjenjivanje.";
+
+                    continue;
+                }
+
+                // --------------------------------------------------------
+                // 6.5. PRIKAZ DUGMETA
+                // --------------------------------------------------------
+                //
+                // Došli smo ovdje jer:
+                // - V3 obuka zahtijeva polaganje
+                // - nema važeće dodjele
+                // - nema neriješenog polaganja
+                //
+                // Dugme prikazujemo čak i ako trenutno ne postoji
+                // odgovarajući aktivan test.
+                // --------------------------------------------------------
+
+                predmet.PrikaziDugmeDodjele = true;
+
+                // Ako postoji prethodna istekla dodjela,
+                // označavamo da je potrebna intervencija admina.
+
+                var postojiIsteklaDodjela = sveDodjele.Any(x =>
+                    x.AKTIVNO == "Y" &&
+                    x.ROK_ZA_POLAGANJE.HasValue &&
+                    x.ROK_ZA_POLAGANJE.Value < now);
+
+                predmet.PotrebnaIntervencijaAdmina =
+                    postojiIsteklaDodjela;
+
+                // --------------------------------------------------------
+                // 6.6. ODREĐIVANJE ID-a KLASE TESTA
+                // --------------------------------------------------------
+
+                int? trazenaKlasaId =
+                    predmet.PreporucenaKlasaTesta == "STICANJE"
+                        ? klasaSticanjeId
+                        : klasaObnovaId;
+
+                if (!trazenaKlasaId.HasValue)
+                {
+                    predmet.RazlogNemoguceDodjele =
+                        "Klasa testa " +
+                        predmet.PreporucenaKlasaTesta +
+                        " nije pronađena ili nije aktivna.";
+
+                    continue;
+                }
+
+                // --------------------------------------------------------
+                // 6.7. PROVJERA VALIDNOG TESTA
+                // --------------------------------------------------------
+                //
+                // Test mora:
+                // - pripadati predmetu
+                // - pripadati traženoj klasi
+                // - biti aktivan
+                // - imati STATUS = ACTIVE
+                // - biti u važećem periodu DATUM_OD / DATUM_DO
+                // --------------------------------------------------------
+
+                var postojiValidanTest = await _dbContext.TESTOVI
+                    .AsNoTracking()
+                    .AnyAsync(x =>
+                        x.PREDMET_ID == predmet.PredmetId &&
+                        x.TEST_KLASA_ID == trazenaKlasaId.Value &&
+                        x.AKTIVNO == "Y" &&
+                        x.STATUS == "ACTIVE" &&
+                        x.DATUM_OD <= now &&
+                        x.DATUM_DO >= now);
+
+                if (!postojiValidanTest)
+                {
+                    predmet.RazlogNemoguceDodjele =
+                        "Za predmet '" + predmet.Naziv +
+                        "' trenutno ne postoji aktivan i validan " +
+                        "test klase " +
+                        predmet.PreporucenaKlasaTesta + ".";
+
+                    // Dugme je vidljivo, ali dodjela nije moguća.
+                    predmet.MozeRucnaDodjela = false;
+
+                    continue;
+                }
+
+                // --------------------------------------------------------
+                // 6.8. SVI USLOVI SU ISPUNJENI
+                // --------------------------------------------------------
+
+                predmet.MozeRucnaDodjela = true;
+                predmet.RazlogNemoguceDodjele = null;
             }
 
-            // 5. Vraćamo postojeći model matrice
+            // ============================================================
+            // 7. VRAĆANJE VIEWMODELA
+            // ============================================================
+
             return new UserTrainingMatrixVM
             {
                 RadnikId = matrixDto.RadnikId,
@@ -221,5 +497,7 @@ namespace SIA.Sapio_LMS.Services
                 Predmeti = predmeti
             };
         }
+
+
     }
 }

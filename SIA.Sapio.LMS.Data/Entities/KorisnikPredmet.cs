@@ -36,6 +36,12 @@ namespace SIA.Sapio.LMS.Data.Entities
         [Column("NAPOMENA")]
         public string? NAPOMENA { get; set; }
 
+        // Početno stanje obuke: IMA_VAZECU ili NEMA_VAZECU
+        public string POCETNO_STANJE { get; set; } = null!;
+
+        // Datum posljednje obuke koju je administrator inicijalno evidentirao
+        public DateTime? POCETNI_DATUM_OBUKE { get; set; }
+
         // Navigacije
         [ForeignKey(nameof(KORISNIK_ID))]
         public Korisnik? KORISNIK { get; set; }

@@ -1,4 +1,6 @@
-﻿namespace SIA.Sapio_LMS.Areas.Admin.Models
+﻿using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace SIA.Sapio_LMS.Areas.Admin.Models
 {
     public class PredmetVM
     {
@@ -26,5 +28,9 @@
         public List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> DostupniInstruktori { get; set; } = new();
         public int? NoviInstruktorKorisnikId { get; set; }
         public List<PredmetInstruktorVM> HistorijaInstruktora { get; set; } = new();
+        public int? TrajanjeObukeId { get; set; }
+
+        public List<SelectListItem> TrajanjaObuke { get; set; }
+            = new List<SelectListItem>();
     }
 }

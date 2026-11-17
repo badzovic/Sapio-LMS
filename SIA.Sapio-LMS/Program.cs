@@ -44,6 +44,7 @@ builder.Services.AddScoped<InternalUsersSyncService>();
 builder.Services.AddScoped<UserCustomTrainingMatrixService>();
 builder.Services.AddScoped<UserOtherTrainingsService>();
 builder.Services.AddScoped<UserTrainingHistoryService>();
+builder.Services.AddScoped<ExpiredTestAttemptsJob>();
 
 
 
@@ -135,5 +136,11 @@ RecurringJob.AddOrUpdate<InternalUsersSyncService>(
         TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
             "Central European Standard Time")
     });
+
+RecurringJob.AddOrUpdate<ExpiredTestAttemptsJob>(
+    "lms-expired-test-attempts",
+    job => job.RunAsync(),
+    "*/15 * * * *"
+);
 
 app.Run();

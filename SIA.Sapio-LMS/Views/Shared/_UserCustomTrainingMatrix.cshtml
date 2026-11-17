@@ -1,4 +1,5 @@
-﻿@model SIA.Sapio_LMS.Models.UserCustomTrainingMatrixVM
+﻿
+@model SIA.Sapio_LMS.Models.UserCustomTrainingMatrixVM
 
 @{
     var predmeti = Model?.Predmeti
@@ -14,293 +15,824 @@
         "Admin",
         StringComparison.OrdinalIgnoreCase);
 
-    // Na Admin/Details korisnik dolazi kroz userId parametar.
     var userId = Context.Request.Query["userId"].ToString();
 }
 
 <style>
-    .custom-matrix-card {
-        border: 1px solid #e6eaf0;
+    /* ============================================================
+       CUSTOM MATRICA - IZGLED USKLAĐEN S V3 MATRICOM
+       ============================================================ */
+
+    .custom-training-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .custom-training-count {
+        background: #edf2f7;
+        color: #526477;
+        border-radius: 20px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .custom-training-list {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    /* KARTICA PREDMETA */
+
+    .custom-training-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 20px;
+        border: 1px solid #e5e9ee;
+        border-left: 5px solid #aeb8c2;
         border-radius: 10px;
         background: #fff;
-        height: 100%;
-        overflow: hidden;
     }
 
-    .custom-matrix-footer {
-    padding: 12px 18px;
-    border-top: 1px solid #e6eaf0;
-    background: #fff;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
+    /* BOJE PREMA VAŽENJU OBUKE */
 
-    .custom-matrix-body {
-        padding: 18px;
+    .custom-training-row.status-valid {
+        border-left-color: #28a745;
+        background: #f1fbf4;
     }
 
-    .custom-matrix-title {
-        font-size: 15px;
-        font-weight: 600;
-        color: #263238;
+    .custom-training-row.status-soon {
+        border-left-color: #0d6efd;
+        background: #f0f6ff;
+    }
+
+    .custom-training-row.status-expired {
+        border-left-color: #dc3545;
+        background: #fff3f3;
+    }
+
+    .custom-training-row.status-unknown {
+        border-left-color: #aeb8c2;
+        background: #f8f9fa;
+    }
+
+    /* REDNI BROJ */
+
+    .custom-training-index {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        background: rgba(0, 0, 0, .05);
+        color: #495562;
+        font-size: 14px;
+        font-weight: 700;
+    }
+
+    /* SADRŽAJ */
+
+    .custom-training-content {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .custom-training-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #26323d;
+        margin-bottom: 12px;
         line-height: 1.5;
         overflow-wrap: anywhere;
     }
 
-    .custom-matrix-status {
-        flex-shrink: 0;
-        white-space: normal;
-        text-align: center;
-        max-width: 170px;
-    }
-
-    .custom-matrix-info {
-        font-size: 13px;
-        line-height: 1.65;
-        color: #46515d;
-    }
-
-        .custom-matrix-info strong {
-            font-weight: 600;
-            color: #263238;
-        }
-
-    .custom-matrix-note {
-        padding: 11px 13px;
-        background: #f8f9fb;
-        border: 1px solid #e6eaf0;
-        border-radius: 8px;
-        margin-top: 14px;
-    }
-
-    .custom-matrix-footer {
-        padding: 12px 18px;
-        border-top: 1px solid #e6eaf0;
-        background: #fff;
+    .custom-training-status-line {
         display: flex;
-        justify-content: flex-end;
+        flex-wrap: wrap;
         align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
     }
 
-        .custom-matrix-footer .btn-sapio {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-            text-decoration: none;
+    .custom-training-status-label {
+        color: #667585;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    /* BADGE STATUSI */
+
+    .custom-training-badge {
+        display: inline-block;
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .custom-badge-green {
+        background: #d9f3e2;
+        color: #176939;
+    }
+
+    .custom-badge-blue {
+        background: #dceaff;
+        color: #1759ad;
+    }
+
+    .custom-badge-red {
+        background: #f9dada;
+        color: #a82929;
+    }
+
+    .custom-badge-orange {
+        background: #fff0d2;
+        color: #916000;
+    }
+
+    .custom-badge-gray {
+        background: #e7e9ec;
+        color: #596471;
+    }
+
+    /* DODATNE INFORMACIJE */
+
+    .custom-training-meta {
+        color: #667585;
+        font-size: 12px;
+        margin: -4px 0 12px;
+        line-height: 1.6;
+    }
+
+    .custom-training-meta strong {
+        color: #344252;
+        font-weight: 700;
+    }
+
+    .custom-training-note {
+        margin-top: 12px;
+        padding: 10px 12px;
+        background: rgba(255, 255, 255, .7);
+        border: 1px solid #e5e9ee;
+        border-radius: 7px;
+        color: #667585;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    /* AKCIJE */
+
+    .custom-training-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+        gap: 8px;
+    }
+
+    .custom-training-actions .btn-sapio {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        text-decoration: none;
+    }
+
+    /* PRAZNA MATRICA */
+
+    .custom-training-empty {
+        padding: 18px;
+        background: #f5f7fa;
+        border-radius: 8px;
+        color: #6b7785;
+    }
+
+    /* RESPONSIVE */
+
+    @@media (max-width: 767px) {
+
+        .custom-training-row {
+            flex-wrap: wrap;
+            padding: 16px;
         }
+
+        .custom-training-content {
+            flex-basis: calc(100% - 52px);
+        }
+
+        .custom-training-actions {
+            width: 100%;
+            justify-content: flex-end;
+        }
+    }
 
     @@media (max-width: 575px) {
-        .custom-matrix-body {
-            padding: 15px;
-        }
 
-        .custom-matrix-footer {
-            padding: 12px 15px;
-        }
-
-            .custom-matrix-footer .btn-sapio {
-                width: 100%;
-            }
-
-        .custom-matrix-status {
-            max-width: 100%;
+        .custom-training-actions .btn-sapio {
+            font-size: 12px;
         }
     }
 </style>
 
-<div class="card shadow-sm mt-4">
+<div class="card-custom custom-training-matrix mt-4">
 
-    <div class="card-header pb-0">
+    <!-- ========================================================
+         ZAGLAVLJE CUSTOM MATRICE
+         ======================================================== -->
 
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="custom-training-header">
 
-            <div>
-                <h5 class="mb-1">
-                    <i class="fas fa-book-open me-2 text-info"></i>
-                    Sekundarna matrica obuka - LMS Sapio
-                </h5>
+        <div>
+            <h5 class="mb-1">
+                Sekundarna matrica obuka – LMS Sapio
+            </h5>
 
-                <p class="text-sm text-muted mb-0">
-                    Dodatni predmeti dodijeljeni korisniku izvan primarne V3 matrice.
-                </p>
-            </div>
-
-            <span class="badge bg-gradient-info">
-                @predmeti.Count predmeta
-            </span>
-
+            <small class="text-muted">
+                Dodatni predmeti dodijeljeni korisniku izvan primarne V3 matrice.
+            </small>
         </div>
+
+        <span class="custom-training-count">
+            @predmeti.Count predmet(a)
+        </span>
 
     </div>
 
-    <div class="card-body">
+    <!-- ========================================================
+         SADRŽAJ MATRICE
+         ======================================================== -->
 
-        @if (!predmeti.Any())
-        {
-            <div class="alert alert-light text-center mb-0">
-                Korisnik trenutno nema dodatnih predmeta u sekundarnoj matrici.
-            </div>
-        }
-        else
-        {
-            <div class="row">
+    @if (!predmeti.Any())
+    {
+        <div class="custom-training-empty">
+            Korisnik trenutno nema dodatnih predmeta
+            u sekundarnoj matrici.
+        </div>
+    }
+    else
+    {
+        <div class="custom-training-list">
 
-                @foreach (var item in predmeti)
+            @{
+                int rb = 1;
+            }
+
+            @foreach (var item in predmeti)
+            {
+                // ==================================================
+                // STATUS VAŽENJA OBUKE
+                // ==================================================
+
+                var statusObuke = string.IsNullOrWhiteSpace(item.StatusObuke)
+                    ? "Nepoznato"
+                    : item.StatusObuke;
+
+                var rowClass = statusObuke switch
                 {
-                    var status = item.LmsStatus ?? "";
+                    "Važeća obuka" => "status-valid",
+                    "Uskoro ističe" => "status-soon",
+                    "Obuka istekla" => "status-expired",
+                    "Nema važeću obuku" => "status-expired",
+                    _ => "status-unknown"
+                };
 
-                    var badgeClass = status switch
+                var statusBadgeClass = statusObuke switch
+                {
+                    "Važeća obuka" => "custom-badge-green",
+                    "Uskoro ističe" => "custom-badge-blue",
+                    "Obuka istekla" => "custom-badge-red",
+                    "Nema važeću obuku" => "custom-badge-red",
+                    "Trajanje nije definisano" => "custom-badge-orange",
+                    _ => "custom-badge-gray"
+                };
+
+                // ==================================================
+                // STATUS TESTIRANJA U LMS-u
+                // ==================================================
+
+                var lmsBadgeClass = item.LmsStatus switch
+                {
+                    "Položen u LMS-u" => "custom-badge-green",
+                    "Test dodijeljen" => "custom-badge-blue",
+                    "Polaganje u toku" => "custom-badge-blue",
+                    "Na ocjenjivanju" => "custom-badge-orange",
+                    "Nije položen u LMS-u" => "custom-badge-red",
+                    "Rok testa istekao" => "custom-badge-red",
+                    "Neaktivna dodjela" => "custom-badge-gray",
+                    _ => "custom-badge-gray"
+                };
+
+                // ==================================================
+                // OPIS TRAJANJA OBUKE
+                // ==================================================
+
+                string opisTrajanja = "Nije definisano";
+
+                if (item.TrajanjeObukeMjeseci.HasValue)
+                {
+                    var mjeseci = item.TrajanjeObukeMjeseci.Value;
+
+                    opisTrajanja = mjeseci switch
                     {
-                        "Položen u LMS-u" => "bg-gradient-success",
-                        "Test dodijeljen" => "bg-gradient-info",
-                        "Polaganje u toku" => "bg-gradient-warning",
-                        "Na ocjenjivanju" => "bg-gradient-warning",
-                        "Nije položen u LMS-u" => "bg-gradient-danger",
-                        "Rok testa istekao" => "bg-gradient-danger",
-                        "Neaktivna dodjela" => "bg-gradient-secondary",
-                        _ => "bg-gradient-secondary"
+                        0 => "Neograničeno",
+                        12 => "1 godina",
+                        24 => "2 godine",
+                        36 => "3 godine",
+                        60 => "5 godina",
+                        _ => $"{mjeseci} mjeseci"
                     };
+                }
 
-                    <div class="col-xl-6 col-lg-6 col-md-12 mb-4">
+                <div class="custom-training-row @rowClass">
 
-                        <div class="custom-matrix-card d-flex flex-column">
+                    <!-- REDNI BROJ -->
 
-                            <!-- PODACI O PREDMETU -->
+                    <div class="custom-training-index">
+                        @rb
+                    </div>
 
-                            <div class="custom-matrix-body flex-grow-1">
+                    <!-- ==========================================
+                         PODACI O PREDMETU
+                         ========================================== -->
 
-                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                    <div class="custom-training-content">
 
-                                    <div class="custom-matrix-title">
-                                        @item.NazivPredmeta
-                                    </div>
+                        <div class="custom-training-title">
+                            @item.NazivPredmeta
+                        </div>
 
-                                    <span class="badge @badgeClass custom-matrix-status">
-                                        @item.LmsStatus
-                                    </span>
+                        <!-- STATUS VAŽENJA OBUKE -->
 
-                                </div>
+                        <div class="custom-training-status-line">
 
-                                <div class="custom-matrix-info">
+                            <span class="custom-training-status-label">
+                                Status obuke korisnika u LMS Sapio:
+                            </span>
 
-                                    <div class="mb-2">
-                                        <strong>Dodijeljen predmet:</strong>
-                                        @item.DatumDodjele.ToString("dd.MM.yyyy.")
-                                    </div>
-
-                                    @if (item.LmsDatumDodjele.HasValue)
-                                    {
-                                        <div class="mb-2">
-                                            <strong>Test dodijeljen:</strong>
-                                            @item.LmsDatumDodjele.Value.ToString("dd.MM.yyyy.")
-                                        </div>
-                                    }
-
-                                    @if (item.LmsRokZaPolaganje.HasValue)
-                                    {
-                                        <div class="mb-2">
-                                            <strong>Rok za polaganje:</strong>
-                                            @item.LmsRokZaPolaganje.Value.ToString("dd.MM.yyyy.")
-                                        </div>
-                                    }
-
-                                    @if (item.LmsDatumPolaganja.HasValue)
-                                    {
-                                        <div class="mb-2">
-                                            <strong>Posljednje polaganje:</strong>
-                                            @item.LmsDatumPolaganja.Value.ToString("dd.MM.yyyy.")
-                                        </div>
-                                    }
-
-                                    <div class="mb-2">
-                                        <strong>Broj pokušaja:</strong>
-                                        @item.LmsBrojPokusaja
-                                    </div>
-
-                                    @if (item.LmsNajboljiProcenat.HasValue)
-                                    {
-                                        <div class="mb-2">
-                                            <strong>Najbolji rezultat:</strong>
-                                            @item.LmsNajboljiProcenat.Value.ToString("0.##")%
-                                        </div>
-                                    }
-
-                                </div>
-
-                                @if (!string.IsNullOrWhiteSpace(item.Napomena))
-                                {
-                                    <div class="custom-matrix-note">
-
-                                        <span class="text-xs text-muted">
-                                            Napomena:
-                                        </span>
-
-                                        <div class="text-sm">
-                                            @item.Napomena
-                                        </div>
-
-                                    </div>
-                                }
-
-                            </div>
-
-                            <!-- AKCIJE -->
-
-                            <div class="custom-matrix-footer">
-
-                                
-                                @if (isStudent)
-                                {
-                                    <a href="@Url.Action("Details", "Subjects", new {
-                                           area = "Student",
-                                           id = item.PredmetId
-                                       })"
-                                       class="btn-sapio btn-sapio-primary btn-sm">
-
-                                        <i class="fas fa-book-open me-1"></i>
-                                        Materijali za učenje
-                                    </a>
-
-                                    <a href="@Url.Action("TrainingHistory", "Subjects", new {
-                                           area = "Student",
-                                           predmetId = item.PredmetId
-                                       })"
-                                       class="btn-sapio btn-sapio-secondary btn-sm">
-
-                                        <i class="fas fa-history me-1"></i>
-                                        Historija polaganja
-                                    </a>
-                                }
-
-                                else if (isAdmin && !string.IsNullOrWhiteSpace(userId))
-                                {
-                                    <a asp-area="Admin"
-                                       asp-controller="InternalUsersManagement"
-                                       asp-action="TrainingHistory"
-                                       asp-route-userId="@userId"
-                                       asp-route-predmetId="@item.PredmetId"
-                                       class="btn-sapio btn-sapio-secondary">
-
-                                        <i class="fas fa-history"></i>
-                                        Historija polaganja
-
-                                    </a>
-                                }
-
-                            </div>
+                            <span class="custom-training-badge @statusBadgeClass">
+                                @statusObuke
+                            </span>
 
                         </div>
 
+                        <!-- POSLJEDNJA USPJEŠNA OBUKA -->
+
+                        @if (item.DatumPosljednjeObuke.HasValue)
+                        {
+                            <div class="custom-training-meta">
+
+                                <i class="far fa-calendar-check me-1"></i>
+
+                                Posljednja obuka:
+                                <strong>
+                                    @item.DatumPosljednjeObuke.Value.ToString("dd.MM.yyyy.")
+                                </strong>
+
+                                @if (!string.IsNullOrWhiteSpace(item.IzvorEvidencije))
+                                {
+                                    <span class="ms-2">
+                                        (Izvor: @item.IzvorEvidencije)
+                                    </span>
+                                }
+
+                            </div>
+                        }
+                        else if (statusObuke == "Nema važeću obuku")
+                        {
+                            <div class="custom-training-meta">
+                                Nije evidentirana prethodno završena obuka.
+                            </div>
+                        }
+                        else if (statusObuke == "Nepoznato")
+                        {
+                            <div class="custom-training-meta">
+                                Nije moguće utvrditi početno stanje obuke.
+                            </div>
+                        }
+
+                        <!-- TRAJANJE OBUKE -->
+
+                        <div class="custom-training-meta">
+
+                            <i class="far fa-clock me-1"></i>
+
+                            Trajanje obuke:
+                            <strong>@opisTrajanja</strong>
+
+                        </div>
+
+                        <!-- DATUM VAŽENJA -->
+
+                        @if (item.NeogranicenoVazenje)
+                        {
+                            <div class="custom-training-meta">
+
+                                <i class="fas fa-infinity me-1"></i>
+
+                                Važenje:
+                                <strong>Neograničeno</strong>
+
+                            </div>
+                        }
+                        else if (item.DatumVaziDo.HasValue)
+                        {
+                            <div class="custom-training-meta">
+
+                                <i class="far fa-calendar-alt me-1"></i>
+
+                                Važi do:
+                                <strong>
+                                    @item.DatumVaziDo.Value.ToString("dd.MM.yyyy.")
+                                </strong>
+
+                                @if (item.DanaDoIsteka.HasValue)
+                                {
+                                    <span class="ms-2">
+
+                                        @if (item.DanaDoIsteka.Value > 0)
+                                        {
+                                            <span>
+                                                (Preostalo @item.DanaDoIsteka.Value dana)
+                                            </span>
+                                        }
+                                        else if (item.DanaDoIsteka.Value == 0)
+                                        {
+                                            <span>
+                                                (Ističe danas)
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span>
+                                                (Isteklo prije
+                                                @Math.Abs(item.DanaDoIsteka.Value)
+                                                dana)
+                                            </span>
+                                        }
+
+                                    </span>
+                                }
+
+                            </div>
+                        }
+
+                        <!-- INICIJALNA EVIDENCIJA -->
+
+                        @if (item.PocetniDatumObuke.HasValue &&
+                             item.IzvorEvidencije == "LMS polaganje")
+                        {
+                            <div class="custom-training-meta">
+
+                                Početna evidencija:
+                                <strong>
+                                    @item.PocetniDatumObuke.Value.ToString("dd.MM.yyyy.")
+                                </strong>
+
+                            </div>
+                        }
+
+                        <!-- ======================================
+                             LMS STATUS TESTIRANJA
+                             ====================================== -->
+
+                        <div class="custom-training-status-line mt-3">
+
+                            <span class="custom-training-status-label">
+                                Status testiranja u LMS Sapio:
+                            </span>
+
+                            <span class="custom-training-badge @lmsBadgeClass">
+                                @item.LmsStatus
+                            </span>
+
+                        </div>
+
+                        <!-- DATUM DODJELE PREDMETA -->
+
+                        <div class="custom-training-meta">
+
+                            <i class="far fa-calendar-plus me-1"></i>
+
+                            U Custom matrici od:
+                            <strong>
+                                @item.DatumDodjele.ToString("dd.MM.yyyy.")
+                            </strong>
+
+                        </div>
+
+                        <!-- DATUM DODJELE TESTA -->
+
+                        @if (item.LmsDatumDodjele.HasValue)
+                        {
+                            <div class="custom-training-meta">
+
+                                <i class="far fa-calendar-check me-1"></i>
+
+                                Test dodijeljen:
+                                <strong>
+                                    @item.LmsDatumDodjele.Value.ToString("dd.MM.yyyy.")
+                                </strong>
+
+                                @if (item.LmsRokZaPolaganje.HasValue)
+                                {
+                                    <span class="ms-2">
+
+                                        Rok:
+                                        <strong>
+                                            @item.LmsRokZaPolaganje.Value.ToString("dd.MM.yyyy. HH:mm")
+                                        </strong>
+
+                                    </span>
+                                }
+
+                            </div>
+                        }
+
+                        <!-- POSLJEDNJE POLAGANJE -->
+
+                        @if (item.LmsDatumPolaganja.HasValue)
+                        {
+                            <div class="custom-training-meta">
+
+                                <i class="fas fa-clipboard-check me-1"></i>
+
+                                Posljednje polaganje:
+                                <strong>
+                                    @item.LmsDatumPolaganja.Value.ToString("dd.MM.yyyy.")
+                                </strong>
+
+                            </div>
+                        }
+
+                        <!-- BROJ POKUŠAJA I REZULTAT -->
+
+                        @if (item.LmsBrojPokusaja > 0)
+                        {
+                            <div class="custom-training-meta">
+
+                                <i class="fas fa-list-ol me-1"></i>
+
+                                Broj pokušaja:
+                                <strong>
+                                    @item.LmsBrojPokusaja
+                                </strong>
+
+                                @if (item.LmsNajboljiProcenat.HasValue)
+                                {
+                                    <span class="ms-2">
+
+                                        Najbolji rezultat:
+                                        <strong>
+                                            @item.LmsNajboljiProcenat.Value.ToString("0.##")%
+                                        </strong>
+
+                                    </span>
+                                }
+
+                            </div>
+                        }
+
+                        <!-- NAPOMENA -->
+
+                        @if (!string.IsNullOrWhiteSpace(item.Napomena))
+                        {
+                            <div class="custom-training-note">
+
+                                <i class="far fa-sticky-note me-1"></i>
+
+                                <strong>Napomena:</strong>
+                                @item.Napomena
+
+                            </div>
+                        }
+
                     </div>
-                }
 
-            </div>
-        }
+                    <!-- ==========================================
+                         AKCIJE
+                         ========================================== -->
 
-    </div>
+                    <div class="custom-training-actions">
+
+                        <!-- STUDENT -->
+
+                        @if (isStudent)
+                        {
+                            <a href="@Url.Action("Details", "Subjects", new {
+                                   area = "Student",
+                                   id = item.PredmetId
+                               })"
+                               class="btn-sapio btn-sapio-primary btn-sm">
+
+                                <i class="fas fa-book-open me-1"></i>
+                                Materijali za učenje
+
+                            </a>
+
+                            <a href="@Url.Action("TrainingHistory", "Subjects", new {
+                                   area = "Student",
+                                   predmetId = item.PredmetId
+                               })"
+                               class="btn-sapio btn-sapio-secondary btn-sm">
+
+                                <i class="fas fa-history me-1"></i>
+                                Historija polaganja
+
+                            </a>
+                        }
+
+                        <!-- ADMIN -->
+
+                        @if (isAdmin && !string.IsNullOrWhiteSpace(userId))
+                            {
+                                // ==========================================
+                                // RUČNA DODJELA TESTA IZ CUSTOM MATRICE
+                                // ==========================================
+
+                                @if (item.PrikaziDugmeDodjele &&
+                                     !string.IsNullOrWhiteSpace(item.PreporucenaKlasaTesta))
+                                {
+                                    var tekstDugmeta = item.PreporucenaKlasaTesta == "OBNOVA"
+                                        ? "Dodijeli obnovu"
+                                        : "Dodijeli sticanje";
+
+                                    if (item.MozeRucnaDodjela)
+                                    {
+                                        <form asp-area="Admin"
+                                              asp-controller="CustomTrainingMatrix"
+                                              asp-action="AssignFromCustom"
+                                              method="post"
+                                              class="js-confirm-form d-inline"
+                                              data-confirm-title="Ručna dodjela testa"
+                                              data-confirm-text="Da li želite dodijeliti test klase @item.PreporucenaKlasaTesta za predmet @item.NazivPredmeta?"
+                                              data-confirm-icon="question"
+                                              data-confirm-button="Da, dodijeli">
+
+                                            @Html.AntiForgeryToken()
+
+                                            <input type="hidden" name="userId" value="@userId" />
+                                            <input type="hidden" name="predmetId" value="@item.PredmetId" />
+
+                                            <button type="submit"
+                                                    class="btn-sapio btn-sapio-primary btn-sm">
+
+                                                <i class="fas fa-plus-circle me-1"></i>
+                                                @tekstDugmeta
+
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn-sapio btn-sapio-primary btn-sm js-custom-dodjela-nedostupna"
+                                                data-reason="@item.RazlogNemoguceDodjele">
+
+                                            <i class="fas fa-plus-circle me-1"></i>
+                                            @tekstDugmeta
+
+                                        </button>
+                                    }
+                                }
+
+                                // ==========================================
+                                // OZNAKA PONOVNE DODJELE
+                                // ==========================================
+
+                                @if (item.PotrebnaIntervencijaAdmina)
+                                {
+                                    <span class="custom-training-badge custom-badge-orange"
+                                          title="Prethodnoj dodjeli testa istekao je rok za polaganje.">
+
+                                        <i class="fas fa-exclamation-triangle me-1"></i>
+                                        Ponovna dodjela
+
+                                    </span>
+                                }
+
+                                // ==========================================
+                                // HISTORIJA POLAGANJA
+                                // ==========================================
+
+                                <a asp-area="Admin"
+                                   asp-controller="InternalUsersManagement"
+                                   asp-action="TrainingHistory"
+                                   asp-route-userId="@userId"
+                                   asp-route-predmetId="@item.PredmetId"
+                                   class="btn-sapio btn-sapio-secondary btn-sm">
+
+                                    <i class="fas fa-history me-1"></i>
+                                    Historija polaganja
+
+                                </a>
+                            }
+
+                    </div>
+
+                </div>
+
+                rb++;
+            }
+
+        </div>
+    }
 
 </div>
+
+
+@{
+    var customErrorMessage =
+        TempData["CustomMatrixErrorMessage"]?.ToString();
+
+    var customSuccessMessage =
+        TempData["CustomMatrixSuccessMessage"]?.ToString();
+}
+
+<script>
+    (function () {
+
+        function inicijalizujCustomMatrixAlert() {
+
+            // ==============================================
+            // 1. DUGME POSTOJI, ALI DODJELA NIJE MOGUĆA
+            // ==============================================
+
+            if (!window.sapioCustomMatrixAlertRegistered) {
+
+                window.sapioCustomMatrixAlertRegistered = true;
+
+                document.addEventListener("click", function (e) {
+
+                    const button = e.target.closest(
+                        ".js-custom-dodjela-nedostupna"
+                    );
+
+                    if (!button) return;
+
+                    e.preventDefault();
+
+                    const razlog = button.dataset.reason ||
+                        "Trenutno nije moguće dodijeliti test.";
+
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Test nije dodijeljen",
+                        text: razlog,
+                        confirmButtonText: "U redu"
+                    });
+                });
+            }
+
+            // ==============================================
+            // 2. PORUKE NAKON POST ZAHTJEVA
+            // ==============================================
+
+            const errorMessage =
+                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(customErrorMessage));
+
+            const successMessage =
+                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(customSuccessMessage));
+
+            if (errorMessage) {
+
+                Swal.fire({
+                    icon: "error",
+                    title: "Dodjela nije izvršena",
+                    text: errorMessage,
+                    confirmButtonText: "U redu"
+                });
+
+            }
+            else if (successMessage) {
+
+                Swal.fire({
+                    icon: "success",
+                    title: "Uspješna dodjela",
+                    text: successMessage,
+                    confirmButtonText: "U redu"
+                });
+            }
+        }
+
+        if (document.readyState === "loading") {
+            document.addEventListener(
+                "DOMContentLoaded",
+                inicijalizujCustomMatrixAlert
+            );
+        }
+        else {
+            inicijalizujCustomMatrixAlert();
+        }
+
+    })();
+</script>
+

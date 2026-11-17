@@ -201,6 +201,52 @@
         padding: 9px 12px;
     }
 
+    /* Select2 - odabir predmeta */
+
+    .sapio-predmet-select2 + .select2-container {
+        width: 100% !important;
+        max-width: 100%;
+    }
+
+        .sapio-predmet-select2 + .select2-container
+        .select2-selection--single {
+            min-height: 42px;
+            height: auto;
+            border: 1px solid #d2d6da;
+            border-radius: 7px;
+            display: flex;
+            align-items: center;
+        }
+
+        .sapio-predmet-select2 + .select2-container
+        .select2-selection__rendered {
+            white-space: normal !important;
+            overflow-wrap: anywhere;
+            line-height: 20px !important;
+            padding: 10px 35px 10px 12px !important;
+        }
+
+        .sapio-predmet-select2 + .select2-container
+        .select2-selection__arrow {
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+    /* Prikaz dugih naziva u rezultatima */
+
+    .select2-results__option {
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+        line-height: 1.5;
+        padding: 10px 12px;
+    }
+
+    /* Sprječava širenje dropdowna */
+
+    .select2-dropdown {
+        max-width: 100%;
+    }
+
     @@media (max-width: 767px) {
         .custom-matrix-user-select {
             grid-template-columns: 1fr;
@@ -370,7 +416,7 @@
                   method="post"
                   class="js-confirm-form"
                   data-confirm-title="Dodavanje predmeta"
-                  data-confirm-text="Da li želite dodati odabrani predmet u Custom matricu korisnika?"
+                  data-confirm-text="Da li želite dodati predmet u Custom matricu korisnika s odabranim početnim stanjem obuke?"
                   data-confirm-icon="question"
                   data-confirm-button="Da, dodaj">
 
@@ -380,9 +426,11 @@
                        name="korisnikId"
                        value="@Model.KorisnikId" />
 
-                <div class="row g-3 align-items-end">
+                <div class="row g-3">
 
-                    <div class="col-md-8">
+                    <!-- ODABIR PREDMETA -->
+
+                    <div class="col-12">
 
                         <label for="predmetId"
                                class="custom-matrix-label">
@@ -391,7 +439,7 @@
 
                         <select id="predmetId"
                                 name="predmetId"
-                                class="form-select"
+                                class="form-select sapio-predmet-select2"
                                 required>
 
                             <option value="">
@@ -406,20 +454,78 @@
                             }
 
                         </select>
+                    </div>
+
+                    <!-- POČETNO STANJE -->
+
+                    <div class="col-12">
+
+                        <label class="custom-matrix-label">
+                            Početno stanje obuke
+                        </label>
+
+                        <div class="border rounded p-3">
+
+                            <div class="form-check mb-3">
+
+                                <input class="form-check-input"
+                                       type="radio"
+                                       id="imaVazecu"
+                                       name="pocetnoStanje"
+                                       value="IMA_VAZECU"
+                                       required />
+
+                                <label class="form-check-label"
+                                       for="imaVazecu">
+                                    Korisnik ima važeću obuku
+                                </label>
+
+                            </div>
+
+                            <div class="form-check">
+
+                                <input class="form-check-input"
+                                       type="radio"
+                                       id="nemaVazecu"
+                                       name="pocetnoStanje"
+                                       value="NEMA_VAZECU"
+                                       required />
+
+                                <label class="form-check-label"
+                                       for="nemaVazecu">
+                                    Korisnik nema važeću obuku
+                                </label>
+
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- DATUM SE PRIKAZUJE SAMO ZA IMA_VAZECU -->
+
+                    <div class="col-md-6 d-none"
+                         id="pocetniDatumWrapper">
+
+                        <label for="pocetniDatumObuke"
+                               class="custom-matrix-label">
+                            Datum posljednje završene obuke
+                        </label>
+
+                        <input type="date"
+                               id="pocetniDatumObuke"
+                               name="pocetniDatumObuke"
+                               class="form-control"
+                               max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                               disabled />
+
+                        <small class="text-muted">
+                            Važenje će se računati prema trajanju
+                            definisanom na odabranom predmetu.
+                        </small>
 
                     </div>
 
-                    <div class="col-md-4">
-
-                        <button type="submit"
-                                class="btn-sapio btn-sapio-primary">
-
-                            <i class="fas fa-plus me-1"></i>
-                            Dodaj predmet
-
-                        </button>
-
-                    </div>
+                    <!-- NAPOMENA -->
 
                     <div class="col-12">
 
@@ -434,6 +540,20 @@
                               rows="2"
                               maxlength="1000"
                               placeholder="Razlog dodavanja predmeta..."></textarea>
+
+                    </div>
+
+                    <!-- POTVRDA -->
+
+                    <div class="col-12">
+
+                        <button type="submit"
+                                class="btn-sapio btn-sapio-primary">
+
+                            <i class="fas fa-plus me-1"></i>
+                            Dodaj predmet
+
+                        </button>
 
                     </div>
 
@@ -678,17 +798,110 @@
 
 </div>
 
+
+    
 @section Scripts {
+
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+    @{
+        var errorMessage = TempData["ErrorMessage"]?.ToString();
+        var successMessage = TempData["ImportMessage"]?.ToString();
+    }
 
     <script>
         $(document).ready(function () {
+
+            // =====================================================
+            // 1. PRETRAGA KORISNIKA
+            // =====================================================
 
             $('#korisnikId').select2({
                 placeholder: 'Pretraži korisnika...',
                 allowClear: true,
                 width: '100%'
             });
+
+            // =====================================================
+            // 2. PRETRAGA PREDMETA
+            // =====================================================
+
+            $('#predmetId').select2({
+                placeholder: '-- Odaberi predmet --',
+                allowClear: true,
+                width: '100%',
+                dropdownAutoWidth: false,
+                language: {
+                    noResults: function () {
+                        return 'Nema pronađenih predmeta';
+                    },
+                    searching: function () {
+                        return 'Pretraga...';
+                    }
+                }
+            });
+
+            // =====================================================
+            // 3. POČETNO STANJE OBUKE
+            // =====================================================
+
+            function azurirajPocetniDatum() {
+
+                const pocetnoStanje =
+                    $('input[name="pocetnoStanje"]:checked').val();
+
+                const imaVazecu = pocetnoStanje === 'IMA_VAZECU';
+
+                const wrapper = $('#pocetniDatumWrapper');
+                const datum = $('#pocetniDatumObuke');
+
+                wrapper.toggleClass('d-none', !imaVazecu);
+
+                datum.prop('disabled', !imaVazecu);
+                datum.prop('required', imaVazecu);
+
+                if (!imaVazecu) {
+                    datum.val('');
+                }
+            }
+
+            $('input[name="pocetnoStanje"]').on(
+                'change',
+                azurirajPocetniDatum
+            );
+
+            azurirajPocetniDatum();
+
+            // =====================================================
+            // 4. SWEETALERT - SERVER PORUKE
+            // =====================================================
+
+            const errorMessage =
+                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(errorMessage));
+
+            const successMessage =
+                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(successMessage));
+
+            if (errorMessage) {
+
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Predmet nije dodijeljen',
+                    text: errorMessage,
+                    confirmButtonText: 'U redu'
+                });
+
+            }
+            else if (successMessage) {
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Uspješno',
+                    text: successMessage,
+                    confirmButtonText: 'U redu'
+                });
+
+            }
 
         });
     </script>

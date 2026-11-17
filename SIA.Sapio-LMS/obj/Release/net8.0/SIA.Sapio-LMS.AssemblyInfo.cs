@@ -16,7 +16,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SIA.Sapio-LMS")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c7a5beb3fd27a8654c002f17741dc7b62d6c92dd")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+089f63a1990383488404754eb5b6f56a84e38829")]
 [assembly: System.Reflection.AssemblyProductAttribute("SIA.Sapio-LMS")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SIA.Sapio-LMS")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
 using SIA.Sapio_LMS.Areas.Admin.Models;
+using SIA.Sapio_LMS.Services;
+using System.Data;
 
 namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 {
@@ -12,11 +14,12 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
     public class CustomTrainingMatrixController : BaseAdminController
     {
         private readonly ApplicationDbContext _dbContext;
+        private readonly UserCustomTrainingMatrixService _customMatrixService;
 
-        public CustomTrainingMatrixController(
-            ApplicationDbContext dbContext)
+        public CustomTrainingMatrixController(ApplicationDbContext dbContext, UserCustomTrainingMatrixService customMatrixService)
         {
             _dbContext = dbContext;
+            _customMatrixService = customMatrixService;
         }
 
 
@@ -151,14 +154,19 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
         }
 
 
+
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddSubject(
-            int korisnikId,
-            int predmetId,
-            string? napomena)
+        public async Task<IActionResult> AddSubject(int korisnikId, int predmetId, string? napomena, string? pocetnoStanje, DateTime? pocetniDatumObuke)
         {
-            // Provjera korisnika
+            IActionResult Nazad() => RedirectToAction(
+                nameof(Index),
+                new { korisnikId });
+
+            // ============================================================
+            // 1. PROVJERA KORISNIKA
+            // ============================================================
+
             var korisnik = await _dbContext.KORISNICI
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x =>
@@ -173,48 +181,175 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Provjera predmeta
+            // ============================================================
+            // 2. PROVJERA PREDMETA
+            // ============================================================
+
             var predmet = await _dbContext.PREDMETI
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x =>
                     x.ID == predmetId &&
-                    x.AKTIVNO == "Y");
+                    x.AKTIVNO == "Y" &&
+                    x.VRSTA_PROGRAMA_ID == 1);
 
             if (predmet == null)
             {
                 TempData["ErrorMessage"] =
-                    "Predmet nije pronađen ili nije aktivan.";
+                    "Predmet nije pronađen, nije aktivan ili ne pripada dozvoljenoj vrsti programa.";
 
-                return RedirectToAction(
-                    nameof(Index),
-                    new { korisnikId });
+                return Nazad();
             }
 
-            // Provjera postoji li već veza korisnika i predmeta
+            // ============================================================
+            // 3. PROVJERA TRAJANJA OBUKE
+            // ============================================================
+            // Trajanje mora biti definisano za svaki predmet koji
+            // dodajemo u Custom matricu, bez obzira na početno stanje.
+            //
+            // VRIJEDNOST_MJ = 0 znači neograničeno važenje.
+            // ============================================================
+
+            if (!predmet.TRAJANJE_OBUKE_ID.HasValue)
+            {
+                TempData["ErrorMessage"] =
+                    $"Predmet '{predmet.NAZIV}' nema definisano trajanje obuke. " +
+                    "Prvo otvorite administraciju predmeta i odaberite trajanje obuke.";
+
+                return Nazad();
+            }
+
+            var trajanjeMjeseci = await _dbContext.TRAJANJE_OBUKE
+                .AsNoTracking()
+                .Where(x => x.ID == predmet.TRAJANJE_OBUKE_ID.Value)
+                .Select(x => (int?)x.VRIJEDNOST_MJ)
+                .FirstOrDefaultAsync();
+
+            if (!trajanjeMjeseci.HasValue || trajanjeMjeseci.Value < 0)
+            {
+                TempData["ErrorMessage"] =
+                    $"Za predmet '{predmet.NAZIV}' nije pronađeno validno trajanje obuke. " +
+                    "Provjerite postavke trajanja u administraciji predmeta.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 4. PROVJERA POSTOJEĆE VEZE KORISNIK - PREDMET
+            // ============================================================
+
             var postojecaVeza = await _dbContext.KORISNIK_PREDMETI
+                .AsNoTracking()
                 .FirstOrDefaultAsync(x =>
                     x.KORISNIK_ID == korisnikId &&
                     x.PREDMET_ID == predmetId);
 
             if (postojecaVeza != null)
             {
-                if (postojecaVeza.AKTIVNO == "Y")
-                {
-                    TempData["ErrorMessage"] =
-                        "Ovaj predmet je već aktivan u Custom matrici korisnika.";
-                }
-                else
-                {
-                    TempData["ErrorMessage"] =
-                        "Predmet je ranije deaktiviran. Koristite opciju Reaktiviraj.";
-                }
+                TempData["ErrorMessage"] =
+                    postojecaVeza.AKTIVNO == "Y"
+                        ? "Ovaj predmet je već aktivan u Custom matrici korisnika."
+                        : "Predmet je ranije deaktiviran. Koristite opciju Reaktiviraj.";
 
-                return RedirectToAction(
-                    nameof(Index),
-                    new { korisnikId });
+                return Nazad();
             }
 
-            // Nova veza korisnika i predmeta
+            // ============================================================
+            // 5. PROVJERA POČETNOG STANJA OBUKE
+            // ============================================================
+
+            if (pocetnoStanje != "IMA_VAZECU" &&
+                pocetnoStanje != "NEMA_VAZECU")
+            {
+                TempData["ErrorMessage"] =
+                    "Morate odabrati početno stanje obuke: " +
+                    "'Ima važeću obuku' ili 'Nema važeću obuku'.";
+
+                return Nazad();
+            }
+
+            DateTime? datumZaSnimanje = null;
+
+            // ============================================================
+            // 6. KORISNIK IMA VAŽEĆU OBUKU
+            // ============================================================
+
+            if (pocetnoStanje == "IMA_VAZECU")
+            {
+                // Datum posljednje obuke je obavezan.
+
+                if (!pocetniDatumObuke.HasValue)
+                {
+                    TempData["ErrorMessage"] =
+                        "Odabrali ste da korisnik ima važeću obuku. " +
+                        "Morate unijeti datum posljednje završene obuke.";
+
+                    return Nazad();
+                }
+
+                datumZaSnimanje = pocetniDatumObuke.Value.Date;
+
+                // Datum ne može biti u budućnosti.
+
+                if (datumZaSnimanje.Value > DateTime.Today)
+                {
+                    TempData["ErrorMessage"] =
+                        "Datum posljednje obuke ne može biti u budućnosti.";
+
+                    return Nazad();
+                }
+
+                // Ako je trajanje neograničeno (0 mjeseci),
+                // obuka nema datum isteka.
+
+                if (trajanjeMjeseci.Value > 0)
+                {
+                    DateTime vaziDo;
+
+                    try
+                    {
+                        vaziDo = datumZaSnimanje.Value
+                            .AddMonths(trajanjeMjeseci.Value);
+                    }
+                    catch (ArgumentOutOfRangeException)
+                    {
+                        TempData["ErrorMessage"] =
+                            "Nije moguće izračunati datum važenja obuke. " +
+                            "Provjerite datum i trajanje obuke.";
+
+                        return Nazad();
+                    }
+
+                    // Provjera je li obuka već istekla.
+
+                    if (vaziDo.Date < DateTime.Today)
+                    {
+                        TempData["ErrorMessage"] =
+                            $"Obuka za predmet '{predmet.NAZIV}' " +
+                            $"istekla je {vaziDo:dd.MM.yyyy.}, " +
+                            $"prema definisanom trajanju od {trajanjeMjeseci.Value} mjeseci. " +
+                            "Odaberite 'Nema važeću obuku' ili provjerite uneseni datum.";
+
+                        return Nazad();
+                    }
+                }
+            }
+
+            // ============================================================
+            // 7. KORISNIK NEMA VAŽEĆU OBUKU
+            // ============================================================
+            // U ovom slučaju ne koristimo eventualno poslani datum.
+            // Početni datum uvijek mora biti NULL.
+            // ============================================================
+
+            if (pocetnoStanje == "NEMA_VAZECU")
+            {
+                datumZaSnimanje = null;
+            }
+
+            // ============================================================
+            // 8. KREIRANJE VEZE KORISNIK - PREDMET
+            // ============================================================
+
             var novaVeza = new KorisnikPredmet
             {
                 KORISNIK_ID = korisnikId,
@@ -225,22 +360,36 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 
                 AKTIVNO = "Y",
 
+                POCETNO_STANJE = pocetnoStanje,
+                POCETNI_DATUM_OBUKE = datumZaSnimanje,
+
                 NAPOMENA = string.IsNullOrWhiteSpace(napomena)
                     ? null
                     : napomena.Trim()
             };
 
+            // ============================================================
+            // 9. SNIMANJE U BAZU
+            // ============================================================
+
             _dbContext.KORISNIK_PREDMETI.Add(novaVeza);
 
             await _dbContext.SaveChangesAsync();
 
-            TempData["ImportMessage"] =
-                $"Predmet '{predmet.NAZIV}' uspješno je dodan u Custom matricu korisnika.";
+            // ============================================================
+            // 10. PORUKA O USPJEŠNOJ DODJELI
+            // ============================================================
 
-            return RedirectToAction(
-                nameof(Index),
-                new { korisnikId });
+            TempData["ImportMessage"] =
+                pocetnoStanje == "IMA_VAZECU"
+                    ? $"Predmet '{predmet.NAZIV}' uspješno je dodan u Custom matricu. " +
+                      $"Početni datum obuke: {datumZaSnimanje:dd.MM.yyyy.}"
+                    : $"Predmet '{predmet.NAZIV}' uspješno je dodan u Custom matricu. " +
+                      "Korisnik nema evidentiranu važeću obuku.";
+
+            return Nazad();
         }
+
 
 
         [HttpPost]
@@ -353,6 +502,335 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 nameof(Index),
                 new { korisnikId });
         }
+
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignFromCustom(string userId, int predmetId)
+        {
+            IActionResult Nazad() => RedirectToAction(
+                "Details",
+                "InternalUsersManagement",
+                new { area = "Admin", userId });
+
+            // ============================================================
+            // 1. PROVJERA PARAMETARA I KORISNIKA
+            // ============================================================
+
+            if (string.IsNullOrWhiteSpace(userId) || predmetId <= 0)
+                return BadRequest("Neispravni podaci za dodjelu testa.");
+
+            var korisnik = await _dbContext.KORISNICI
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x =>
+                    x.USER_ID == userId &&
+                    x.AKTIVAN == "Y");
+
+            if (korisnik == null)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    "Aktivni LMS korisnik nije pronađen.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 2. PROVJERA CUSTOM MATRICE I VAŽENJA OBUKE
+            // ============================================================
+            // Custom matrica koristi:
+            // - inicijalnu evidenciju
+            // - posljednje uspješno LMS polaganje
+            // - trajanje obuke definisano na predmetu
+            //
+            // Ne koristimo V3 API za računanje važenja.
+            // ============================================================
+
+            var matrica = await _customMatrixService
+                .GetForKorisnikAsync(korisnik.ID, null);
+
+            var predmetMatrice = matrica.Predmeti
+                .FirstOrDefault(x => x.PredmetId == predmetId);
+
+            if (predmetMatrice == null)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    "Predmet nije pronađen u aktivnoj Custom matrici korisnika.";
+
+                return Nazad();
+            }
+
+            if (!predmetMatrice.PrikaziDugmeDodjele ||
+                string.IsNullOrWhiteSpace(predmetMatrice.PreporucenaKlasaTesta))
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    predmetMatrice.RazlogNemoguceDodjele
+                    ?? "Prema trenutnom stanju obuke nova dodjela nije dozvoljena.";
+
+                return Nazad();
+            }
+
+            var klasaSifra = predmetMatrice.PreporucenaKlasaTesta;
+
+            var now = DateTime.Now;
+
+            // ============================================================
+            // 3. TRANSAKCIJA
+            // ============================================================
+
+            await using var transakcija = await _dbContext.Database
+                .BeginTransactionAsync(IsolationLevel.Serializable);
+
+            // ============================================================
+            // 4. PONOVNA PROVJERA VEZE KORISNIK - PREDMET
+            // ============================================================
+
+            var vezaAktivna = await _dbContext.KORISNIK_PREDMETI
+                .AsNoTracking()
+                .AnyAsync(x =>
+                    x.KORISNIK_ID == korisnik.ID &&
+                    x.PREDMET_ID == predmetId &&
+                    x.AKTIVNO == "Y");
+
+            if (!vezaAktivna)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    "Predmet više nije aktivan u Custom matrici korisnika.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 5. PROVJERA PREDMETA I TRAJANJA OBUKE
+            // ============================================================
+
+            var predmet = await _dbContext.PREDMETI
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x =>
+                    x.ID == predmetId &&
+                    x.AKTIVNO == "Y" &&
+                    x.VRSTA_PROGRAMA_ID == 1);
+
+            if (predmet == null)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    "Predmet nije aktivan ili nije dostupan za dodjelu.";
+
+                return Nazad();
+            }
+
+            var trajanjeMjeseci = await _dbContext.TRAJANJE_OBUKE
+                .AsNoTracking()
+                .Where(x => x.ID == predmet.TRAJANJE_OBUKE_ID)
+                .Select(x => (int?)x.VRIJEDNOST_MJ)
+                .FirstOrDefaultAsync();
+
+            if (!trajanjeMjeseci.HasValue || trajanjeMjeseci.Value < 0)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    $"Za predmet '{predmet.NAZIV}' nije definisano validno trajanje obuke.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 6. PRETHODNE DODJELE TESTOVA
+            // ============================================================
+            // Gledamo sve testove istog predmeta.
+            // Prethodna istekla dodjela ne blokira novu ručnu dodjelu.
+            // ============================================================
+
+            var prethodneDodjele = await _dbContext.DODIJELJENI_TESTOVI
+                .Where(x =>
+                    x.KORISNIK_ID == korisnik.ID &&
+                    x.TEST.PREDMET_ID == predmetId)
+                .OrderByDescending(x => x.DATUM_DODJELE)
+                .ThenByDescending(x => x.ID)
+                .ToListAsync();
+
+            var postojiVazecaDodjela = prethodneDodjele.Any(x =>
+                x.AKTIVNO == "Y" &&
+                (
+                    !x.ROK_ZA_POLAGANJE.HasValue ||
+                    x.ROK_ZA_POLAGANJE.Value >= now
+                ));
+
+            if (postojiVazecaDodjela)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    "Korisnik već ima aktivnu dodjelu testa za ovaj predmet " +
+                    "i rok za polaganje još traje.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 7. PROVJERA NERIJEŠENIH POLAGANJA
+            // ============================================================
+
+            var nerijesenoPolaganje = await _dbContext.POLAGANJE_TESTA
+                .AsNoTracking()
+                .AnyAsync(x =>
+                    x.KORISNIK_ID == korisnik.ID &&
+                    x.Test.PREDMET_ID == predmetId &&
+                    (
+                        (x.STATUS == "IN_PROGRESS" &&
+                         x.VRIJEME_ISTEKA >= now) ||
+                        x.STATUS == "PENDING_REVIEW"
+                    ));
+
+            if (nerijesenoPolaganje)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    "Postoji polaganje u toku ili pokušaj koji čeka ocjenjivanje. " +
+                    "Nova dodjela trenutno nije dozvoljena.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 8. PRONALAZAK KLASE TESTA
+            // ============================================================
+            // STICANJE - nema važeću obuku ili je obuka istekla
+            // OBNOVA   - obuka ističe unutar 60 dana
+            // ============================================================
+
+            var klasaId = await _dbContext.TEST_KLASE
+                .AsNoTracking()
+                .Where(x =>
+                    x.SIFRA == klasaSifra &&
+                    x.AKTIVNO == "Y")
+                .Select(x => (int?)x.ID)
+                .FirstOrDefaultAsync();
+
+            if (!klasaId.HasValue)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    $"Klasa testa {klasaSifra} nije pronađena ili nije aktivna.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 9. VALIDNI TESTOVI ODGOVARAJUĆE KLASE
+            // ============================================================
+
+            var testIds = await _dbContext.TESTOVI
+                .AsNoTracking()
+                .Where(x =>
+                    x.PREDMET_ID == predmetId &&
+                    x.TEST_KLASA_ID == klasaId.Value &&
+                    x.AKTIVNO == "Y" &&
+                    x.STATUS == "ACTIVE" &&
+                    x.DATUM_OD <= now &&
+                    x.DATUM_DO >= now)
+                .Select(x => x.ID)
+                .ToListAsync();
+
+            if (testIds.Count == 0)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    $"Za predmet '{predmet.NAZIV}' trenutno ne postoji " +
+                    $"aktivan i validan test klase {klasaSifra}.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 10. NASUMIČNI IZBOR TESTA
+            // ============================================================
+
+            var testId = testIds[Random.Shared.Next(testIds.Count)];
+
+            // ============================================================
+            // 11. ROK ZA POLAGANJE
+            // ============================================================
+            // OBNOVA   - do kraja datuma važenja Custom obuke
+            // STICANJE - jedan mjesec od dodjele
+            // ============================================================
+
+            DateTime? rokZaPolaganje = null;
+
+            if (klasaSifra == "OBNOVA" &&
+                predmetMatrice.DatumVaziDo.HasValue)
+            {
+                rokZaPolaganje = predmetMatrice.DatumVaziDo.Value.Date
+                    .AddDays(1)
+                    .AddSeconds(-1);
+            }
+            else if (klasaSifra == "STICANJE")
+            {
+                rokZaPolaganje = now.AddMonths(1);
+            }
+
+            if (!rokZaPolaganje.HasValue || rokZaPolaganje.Value <= now)
+            {
+                TempData["CustomMatrixErrorMessage"] =
+                    "Nije moguće odrediti validan rok za polaganje testa.";
+
+                return Nazad();
+            }
+
+            // ============================================================
+            // 12. DEAKTIVACIJA PRETHODNIH ISTEKLIH DODJELA
+            // ============================================================
+            // Čuvamo sve prethodne zapise i historiju polaganja.
+            // Deaktiviramo samo stare dodjele kojima je rok istekao.
+            // ============================================================
+
+            var ponovnaDodjela = prethodneDodjele.Any();
+
+            foreach (var staraDodjela in prethodneDodjele.Where(x =>
+                x.AKTIVNO == "Y" &&
+                x.ROK_ZA_POLAGANJE.HasValue &&
+                x.ROK_ZA_POLAGANJE.Value < now))
+            {
+                staraDodjela.AKTIVNO = "N";
+            }
+
+            // ============================================================
+            // 13. KREIRANJE NOVE DODJELE
+            // ============================================================
+
+            var novaDodjela = new DodijeljeniTest
+            {
+                TEST_ID = testId,
+                KORISNIK_ID = korisnik.ID,
+                DODIJELIO_USER_ID = CurrentUserId,
+
+                DATUM_DODJELE = now,
+                ROK_ZA_POLAGANJE = rokZaPolaganje.Value,
+
+                STATUS = "DODIJELJEN",
+                AUTO_DODJELA = "N",
+                AKTIVNO = "Y",
+
+                TEST_KLASA_ID = klasaId.Value,
+                RAZLOG_DODJELE = "RUCNA_DODJELA_CUSTOM",
+
+                NAPOMENA = ponovnaDodjela
+                    ? $"Ponovna ručna dodjela iz Custom matrice ({klasaSifra})."
+                    : $"Ručna dodjela iz Custom matrice ({klasaSifra})."
+            };
+
+            _dbContext.DODIJELJENI_TESTOVI.Add(novaDodjela);
+
+            // ============================================================
+            // 14. SNIMANJE
+            // ============================================================
+
+            await _dbContext.SaveChangesAsync();
+            await transakcija.CommitAsync();
+
+            TempData["CustomMatrixSuccessMessage"] =
+                ponovnaDodjela
+                    ? $"Uspješno ponovo dodijeljen test klase {klasaSifra} " +
+                      $"za predmet '{predmet.NAZIV}'."
+                    : $"Uspješno dodijeljen test klase {klasaSifra} " +
+                      $"za predmet '{predmet.NAZIV}'.";
+
+            return Nazad();
+        }
+
 
     }
 }

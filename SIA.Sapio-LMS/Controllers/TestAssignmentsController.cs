@@ -534,6 +534,22 @@ namespace SIA.Sapio_LMS.Controllers
                         item.RazlogNemoguceDodjele =
                             "Korisnik ima drugu aktivnu dodjelu ovog testa.";
                     }
+                    else if (posljednja.STATUS == "PONISTENO" &&
+                             posljednja.AKTIVNO == "N")
+                    {
+                        // Posljednja dodjela je administrativno poništena.
+                        // Historija ostaje sačuvana, ali nova dodjela
+                        // je dozvoljena administratoru.
+
+                        item.StatusPosljednjeDodjele = "PONISTENO";
+                        item.VecDodijeljen = false;
+                        item.MozeNovaDodjela = isAdminMode;
+
+                        item.RazlogNemoguceDodjele = isAdminMode
+                            ? ""
+                            : "Prethodna dodjela je poništena. " +
+                              "Novu dodjelu može izvršiti administrator.";
+                    }
                     else if (rokIstekao)
                     {
                         item.StatusPosljednjeDodjele = "ISTEKAO";
@@ -596,6 +612,7 @@ namespace SIA.Sapio_LMS.Controllers
                 "~/Views/Shared/TestAssignment/Assign.cshtml",
                 model);
         }
+
 
 
 
@@ -790,6 +807,11 @@ namespace SIA.Sapio_LMS.Controllers
             int brojPonovnihDodjela = 0;
             int brojPreskocenih = 0;
 
+            // NOVO:
+            // Bilježimo samo korisnike kojima je nova dodjela
+            // zaista pripremljena.
+            var uspjesnoDodijeljeniKorisnici = new HashSet<int>();
+
             // 10. Obrada odabranih korisnika
             foreach (var studentId in selectedStudentIds)
             {
@@ -824,6 +846,10 @@ namespace SIA.Sapio_LMS.Controllers
                         });
 
                     brojPrvihDodjela++;
+
+                    // NOVO
+                    uspjesnoDodijeljeniKorisnici.Add(studentId);
+
                     continue;
                 }
 
@@ -910,9 +936,24 @@ namespace SIA.Sapio_LMS.Controllers
                     continue;
                 }
 
-                // Ponovna dodjela dozvoljena je samo ako
-                // je rok istekao ili su pokušaji iskorišteni
-                if (!rokIstekao && !pokusajiIskoristeni)
+                // Poništena prethodna dodjela također dozvoljava
+                // novu ručnu dodjelu administratoru.
+
+                var posljednjaPonistena =
+                    posljednja.STATUS == "PONISTENO" &&
+                    posljednja.AKTIVNO == "N";
+
+                // Ponovna dodjela dozvoljena je kada:
+                // - prethodna dodjela je poništena
+                // - ili je rok istekao
+                // - ili su pokušaji iskorišteni.
+                //
+                // Provjere položenog testa i neriješenih pokušaja
+                // izvršene su ranije.
+
+                if (!posljednjaPonistena &&
+                    !rokIstekao &&
+                    !pokusajiIskoristeni)
                 {
                     brojPreskocenih++;
                     continue;
@@ -951,12 +992,43 @@ namespace SIA.Sapio_LMS.Controllers
                     });
 
                 brojPonovnihDodjela++;
+
+                // NOVO
+                uspjesnoDodijeljeniKorisnici.Add(studentId);
             }
 
-            // 11. Snimanje svih promjena
+            // 11. NOVO:
+            // Pripremamo evidenciju Ostalih obuka samo za korisnike
+            // kojima se stvarno kreira nova dodjela.
+            //
+            // Još ništa nije snimljeno u bazu.
+            try
+            {
+                await EvidentirajOstaleObukeAsync(
+                    uspjesnoDodijeljeniKorisnici,
+                    test.PREDMET_ID,
+                    identityUserId,
+                    now);
+            }
+            catch (Exception ex)
+            {
+                // Nijedna promjena nije snimljena u bazu.
+                // U slučaju neuspjele V3 provjere prekidamo
+                // cijelu grupnu dodjelu.
+                TempData["ErrorMessage"] =
+                    $"Dodjela nije izvršena: {ex.Message}";
+
+                return RedirectToAction(
+                    nameof(Index),
+                    new { mode });
+            }
+
+            // 12. Snimanje dodjela i Ostale matrice.
+            // Jedan SaveChangesAsync osigurava atomsku
+            // transakciju u SQL Serveru.
             await _dbContext.SaveChangesAsync();
 
-            // 12. Povratna poruka
+            // 13. Povratna poruka
             if (brojPrvihDodjela == 0 &&
                 brojPonovnihDodjela == 0)
             {
@@ -977,6 +1049,214 @@ namespace SIA.Sapio_LMS.Controllers
                 nameof(Index),
                 new { mode });
         }
+
+
+
+
+        private async Task EvidentirajOstaleObukeAsync(
+            HashSet<int> korisnikIds,
+            int predmetId,
+            string? identityUserId,
+            DateTime now)
+        {
+            if (korisnikIds.Count == 0)
+                return;
+
+            // 1. Dohvat predmeta i njegove V3 veze
+            var predmet = await _dbContext.PREDMETI
+                .AsNoTracking()
+                .Where(x => x.ID == predmetId)
+                .Select(x => new
+                {
+                    x.ID,
+                    x.V3_ID_OBUKE
+                })
+                .FirstOrDefaultAsync();
+
+            if (predmet == null)
+            {
+                throw new InvalidOperationException(
+                    "Predmet nije pronađen.");
+            }
+
+            // 2. Aktivni Custom predmeti za isti predmet
+            var customKorisnikIds = await _dbContext.KORISNIK_PREDMETI
+                .AsNoTracking()
+                .Where(x =>
+                    x.PREDMET_ID == predmetId &&
+                    x.AKTIVNO == "Y" &&
+                    korisnikIds.Contains(x.KORISNIK_ID))
+                .Select(x => x.KORISNIK_ID)
+                .ToListAsync();
+
+            var customSet = customKorisnikIds.ToHashSet();
+
+            // 3. Postojeći zapisi u Ostaloj matrici
+            // uključujući deaktivirane.
+            //
+            // Namjerno BEZ AsNoTracking jer postojeće
+            // zapise želimo moći reaktivirati.
+            var postojeceOstale = await _dbContext.OSTALE_OBUKE_MATRICA
+                .Where(x =>
+                    x.PREDMET_ID == predmetId &&
+                    korisnikIds.Contains(x.KORISNIK_ID))
+                .ToListAsync();
+
+            var ostaleByKorisnik = postojeceOstale
+                .ToDictionary(x => x.KORISNIK_ID);
+
+            // 4. Podaci o aktivnim korisnicima
+            var sviKorisnici = await _dbContext.KORISNICI
+                .AsNoTracking()
+                .Where(x =>
+                    x.AKTIVAN == "Y" &&
+                    korisnikIds.Contains(x.ID))
+                .Select(x => new
+                {
+                    x.ID,
+                    x.TIP_KORISNIKA_ID,
+                    x.ACCESS_KEY
+                })
+                .ToListAsync();
+
+            var korisniciById = sviKorisnici
+                .ToDictionary(x => x.ID);
+
+            // 5. Obrada samo stvarno dodijeljenih korisnika
+            foreach (var korisnikId in korisnikIds)
+            {
+                if (!korisniciById.TryGetValue(
+                        korisnikId,
+                        out var korisnik))
+                {
+                    throw new InvalidOperationException(
+                        $"Aktivni korisnik ID {korisnikId} nije pronađen.");
+                }
+
+                // Predmet već pripada aktivnoj Custom matrici.
+                // Ne evidentiramo ga kao Ostalu obuku.
+                if (customSet.Contains(korisnikId))
+                    continue;
+
+                // Provjeravamo postoji li Ostala obuka,
+                // bez obzira je li aktivna ili deaktivirana.
+                ostaleByKorisnik.TryGetValue(
+                    korisnikId,
+                    out var postojecaOstala);
+
+                // Ako je već aktivna, ništa ne mijenjamo.
+                if (postojecaOstala != null &&
+                    postojecaOstala.AKTIVNO == "Y")
+                {
+                    continue;
+                }
+
+                // 6. Provjera V3 matrice
+                //
+                // V3 je primarna matrica internih korisnika.
+                // Ako predmet nema V3_ID_OBUKE, ne može biti
+                // povezan s programom trenutne V3 matrice.
+
+                if (korisnik.TIP_KORISNIKA_ID == 1 &&
+                    predmet.V3_ID_OBUKE.HasValue)
+                {
+                    if (!korisnik.ACCESS_KEY.HasValue ||
+                        korisnik.ACCESS_KEY.Value <= 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"Nije moguće provjeriti V3 matricu " +
+                            $"za korisnika ID {korisnikId}: " +
+                            $"ACCESS_KEY nije validan.");
+                    }
+
+                    try
+                    {
+                        var v3Matrix = await _v3MatrixApiService
+                            .GetMatrixByRadnikAsync(
+                                korisnik.ACCESS_KEY.Value);
+
+                        if (v3Matrix == null ||
+                            v3Matrix.ProgramIds == null)
+                        {
+                            throw new InvalidOperationException(
+                                "V3 API nije vratio pouzdanu matricu.");
+                        }
+
+                        // Predmet pripada V3 matrici.
+                        // Ne upisujemo ga u Ostale obuke
+                        // niti reaktiviramo postojeći zapis.
+                        if (v3Matrix.ProgramIds.Contains(
+                            predmet.V3_ID_OBUKE.Value))
+                        {
+                            continue;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new InvalidOperationException(
+                            $"Provjera V3 matrice nije uspjela " +
+                            $"za korisnika ID {korisnikId}.",
+                            ex);
+                    }
+                }
+
+                // 7. Predmet nije ni u V3 ni u aktivnoj
+                // Custom matrici.
+                //
+                // Evidentiramo ga kao Ostalu obuku.
+
+                if (postojecaOstala != null)
+                {
+                    // REAKTIVACIJA POSTOJEĆEG ZAPISA
+                    //
+                    // Zadržavamo isti ID i datum kreiranja.
+                    // Ne pravimo duplikat.
+
+                    postojecaOstala.AKTIVNO = "Y";
+
+                    postojecaOstala.DATUM_AKTIVACIJE = now;
+                    postojecaOstala.DATUM_IZMJENE = now;
+
+                    // Uklanjamo podatke o prethodnoj
+                    // deaktivaciji jer je obuka opet aktivna.
+                    postojecaOstala.DATUM_DEAKTIVACIJE = null;
+                    postojecaOstala.DEAKTIVIRAO_USER_ID = null;
+                }
+                else
+                {
+                    // NOVA OSTALA OBUKA
+                    //
+                    // Korisnik nikada nije imao ovaj predmet
+                    // evidentiran u Ostaloj matrici.
+
+                    var novaOstala = new OstalaObukaMatrica
+                    {
+                        KORISNIK_ID = korisnikId,
+                        PREDMET_ID = predmetId,
+
+                        AKTIVNO = "Y",
+
+                        DATUM_KREIRANJA = now,
+                        DATUM_AKTIVACIJE = now,
+
+                        KREIRAO_USER_ID = identityUserId,
+
+                        NAPOMENA =
+                            "Automatski evidentirano prilikom ručne dodjele testa."
+                    };
+
+                    _dbContext.OSTALE_OBUKE_MATRICA.Add(novaOstala);
+
+                    // Zaštita od ponovnog dodavanja
+                    // tokom iste obrade.
+                    ostaleByKorisnik.Add(korisnikId, novaOstala);
+                }
+            }
+
+            // SaveChangesAsync se poziva u Assign POST metodi.
+            // Ovdje ništa dodatno ne snimamo.
+        }
+
 
 
 

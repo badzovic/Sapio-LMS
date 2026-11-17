@@ -50,8 +50,14 @@ namespace SIA.Sapio.LMS.Data.Entities
         [Column("PRAKTICNA_OBUKA")]
         public string? PRAKTICNA_OBUKA { get; set; }
 
+        [Column("TRAJANJE_OBUKE_ID")]
+        public int? TRAJANJE_OBUKE_ID { get; set; }
+
         // NAVIGATION
         [ForeignKey("VRSTA_PROGRAMA_ID")]
         public VrstaPrograma? VrstaPrograma { get; set; }
+
+        [ForeignKey("TRAJANJE_OBUKE_ID")]
+        public TrajanjeObuke? TrajanjeObuke { get; set; }
     }
 }

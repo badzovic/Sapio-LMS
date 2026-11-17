@@ -32,5 +32,15 @@ namespace SIA.Sapio_LMS.Models
 
         public int LmsBrojPokusaja { get; set; }
         public decimal? LmsNajboljiProcenat { get; set; }
+
+        // Ručna dodjela testa iz V3 matrice
+        public bool MozeRucnaDodjela { get; set; } = false;
+
+        public string? PreporucenaKlasaTesta { get; set; }
+
+        public string? RazlogNemoguceDodjele { get; set; }
+
+        public bool PotrebnaIntervencijaAdmina { get; set; } = false;
+        public bool PrikaziDugmeDodjele { get; set; } = false;
     }
 }

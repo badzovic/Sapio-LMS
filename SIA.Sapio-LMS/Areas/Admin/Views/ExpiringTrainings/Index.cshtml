@@ -1,0 +1,2319 @@
+﻿@model SIA.Sapio_LMS.Areas.Admin.Models.ExpiringTrainingsIndexVM
+
+@{
+    ViewData["Title"] = "Kome ističe obuka?";
+
+    var aktivniTab = Model.AktivniTab;
+}
+
+<style>
+    /* ==========================================
+           ZAGLAVLJE I TABOVI
+           ========================================== */
+
+    .expiring-header {
+        margin-bottom: 24px;
+    }
+
+        .expiring-header h3 {
+            font-weight: 700;
+            color: #344767;
+            margin-bottom: 6px;
+        }
+
+    .expiring-subtitle {
+        font-size: 14px;
+        color: #67748e;
+    }
+
+    .expiring-tabs {
+        border-bottom: 1px solid #e9ecef;
+        margin-bottom: 25px;
+        gap: 8px;
+    }
+
+        .expiring-tabs .nav-link {
+            border: none;
+            border-bottom: 3px solid transparent;
+            border-radius: 0;
+            color: #67748e;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 12px 18px;
+            transition: all .2s ease;
+        }
+
+            .expiring-tabs .nav-link:hover {
+                color: #5e72e4;
+                background: #f8f9fc;
+            }
+
+            .expiring-tabs .nav-link.active {
+                color: #5e72e4;
+                background: transparent;
+                border-bottom-color: #5e72e4;
+            }
+
+    /* ==========================================
+           TOOLBAR
+           ========================================== */
+
+    .expiring-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+
+    /* ==========================================
+           SEARCH BOX
+           ========================================== */
+
+    .expiring-search {
+        width: 100%;
+        max-width: 460px;
+    }
+
+    .expiring-search-field {
+        position: relative;
+        width: 100%;
+    }
+
+        .expiring-search-field input {
+            width: 100%;
+            height: 46px;
+            border: 1px solid #e3e7ed;
+            border-radius: 12px;
+            padding: 10px 48px 10px 44px;
+            background: #f8f9fc;
+            font-size: 14px;
+            color: #344767;
+            transition: all .2s ease;
+        }
+
+            .expiring-search-field input::placeholder {
+                color: #98a4b5;
+            }
+
+            .expiring-search-field input:focus {
+                background: #fff;
+                border-color: #5e72e4;
+                outline: none;
+                box-shadow: 0 0 0 3px rgba(94, 114, 228, .10);
+            }
+
+    .expiring-search-icon {
+        position: absolute;
+        left: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #8898aa;
+        font-size: 14px;
+        pointer-events: none;
+        z-index: 2;
+    }
+
+    .expiring-search-clear {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: #98a4b5;
+        cursor: pointer;
+        transition: all .15s ease;
+    }
+
+        .expiring-search-clear:hover {
+            background: #e9ecef;
+            color: #344767;
+        }
+
+    /* ==========================================
+           BROJ REDOVA
+           ========================================== */
+
+    .expiring-page-size {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        white-space: nowrap;
+        color: #67748e;
+        font-size: 13px;
+    }
+
+        .expiring-page-size select {
+            width: 85px;
+            height: 38px;
+            border-radius: 9px;
+            font-size: 13px;
+        }
+
+    /* ==========================================
+           BROJ PRONAĐENIH
+           ========================================== */
+
+    .expiring-results {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-bottom: 12px;
+        font-size: 13px;
+        color: #67748e;
+    }
+
+        .expiring-results strong {
+            color: #344767;
+            font-size: 14px;
+        }
+
+    /* ==========================================
+           TABELA
+           ========================================== */
+
+    .expiring-table {
+        width: 100%;
+        margin-bottom: 0;
+    }
+
+        .expiring-table thead th {
+            background: #f8f9fc;
+            color: #525f7f;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+            padding: 15px 14px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .expiring-table tbody td {
+            padding: 13px 14px;
+            font-size: 13px;
+            color: #525f7f;
+            vertical-align: middle;
+            border-bottom: 1px solid #f0f2f5;
+        }
+
+        .expiring-table tbody tr:hover {
+            background: #f8faff;
+        }
+
+    .expiring-user-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #344767;
+    }
+
+    .expiring-table .badge {
+        min-width: 28px;
+        padding: 6px 9px;
+        font-size: 11px;
+        font-weight: 700;
+        border-radius: 7px;
+    }
+
+    .expiring-profile-btn {
+        border-radius: 8px;
+        padding: 6px 13px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /* ==========================================
+           PAGINACIJA
+           ========================================== */
+
+    .expiring-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 20px;
+        padding-top: 18px;
+        border-top: 1px solid #e9ecef;
+    }
+
+    .expiring-page-info {
+        color: #67748e;
+        font-size: 13px;
+    }
+
+    .expiring-pagination-buttons {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+        .expiring-pagination-buttons .btn {
+            width: 36px;
+            height: 34px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+        }
+
+            .expiring-pagination-buttons .btn:disabled {
+                opacity: .35;
+            }
+
+    .expiring-current-page {
+        padding: 0 12px;
+        color: #344767;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    /* ==========================================
+           RESPONSIVE
+           ========================================== */
+
+    @@media (max-width: 767px) {
+        .expiring-search {
+            max-width: 100%;
+        }
+
+        .expiring-toolbar {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .expiring-page-size {
+            justify-content: flex-end;
+        }
+
+        .expiring-pagination {
+            justify-content: center;
+            text-align: center;
+        }
+
+        .expiring-page-info {
+            width: 100%;
+        }
+
+        .expiring-tabs {
+            flex-wrap: wrap;
+        }
+
+            .expiring-tabs .nav-link {
+                padding: 10px 12px;
+                font-size: 13px;
+            }
+    }
+
+    /* ==========================================
+       STRELICE ZA PAGINACIJU
+       V3 / CUSTOM / OSTALA POLAGANJA
+       ========================================== */
+
+    /* Sakrivamo postojeće Font Awesome ikonice
+       jer se ne prikazuju ispravno. */
+
+    .expiring-pagination-buttons button[id$="Page"] i {
+        display: none !important;
+    }
+
+    /* Prikazujemo strelice direktno kroz CSS. */
+
+    .expiring-pagination-buttons button[id$="Page"]::before {
+        display: block;
+        font-family: Arial, sans-serif !important;
+        font-size: 24px;
+        font-weight: 600;
+        line-height: 1;
+        color: inherit;
+    }
+
+    /* Prva stranica */
+    .expiring-pagination-buttons button[id$="FirstPage"]::before {
+        content: "«";
+    }
+
+    /* Prethodna stranica */
+    .expiring-pagination-buttons button[id$="PrevPage"]::before {
+        content: "‹";
+    }
+
+    /* Sljedeća stranica */
+    .expiring-pagination-buttons button[id$="NextPage"]::before {
+        content: "›";
+    }
+
+    /* Zadnja stranica */
+    .expiring-pagination-buttons button[id$="LastPage"]::before {
+        content: "»";
+    }
+
+</style>
+
+<div class="container-fluid">
+
+    <div class="card shadow-sm border-0">
+
+        <div class="card-body">
+
+            <!-- =====================================
+                 ZAGLAVLJE
+                 ===================================== -->
+
+            <div class="expiring-header">
+
+                <h3>
+                    <i class="fas fa-user-clock me-2"></i>
+                    Kome ističe obuka?
+                </h3>
+
+                <div class="expiring-subtitle">
+                    Pregled korisnika sa spornim obukama
+                    u pojedinačnim matricama.
+                </div>
+
+            </div>
+
+            <!-- =====================================
+                 TRI TABA
+                 ===================================== -->
+
+            <ul class="nav nav-tabs expiring-tabs">
+
+                <li class="nav-item">
+
+                    <a class="nav-link @(aktivniTab == "v3" ? "active" : "")"
+                       asp-area="Admin"
+                       asp-controller="ExpiringTrainings"
+                       asp-action="Index"
+                       asp-route-tab="v3">
+
+                        <i class="fas fa-users me-2"></i>
+                        V3 matrica
+
+                    </a>
+
+                </li>
+
+                <li class="nav-item">
+
+                    <a class="nav-link @(aktivniTab == "custom" ? "active" : "")"
+                       asp-area="Admin"
+                       asp-controller="ExpiringTrainings"
+                       asp-action="Index"
+                       asp-route-tab="custom">
+
+                        <i class="fas fa-clipboard-list me-2"></i>
+                        Custom matrica
+
+                    </a>
+
+                </li>
+
+                <li class="nav-item">
+
+                    <a class="nav-link @(aktivniTab == "ostala" ? "active" : "")"
+                       asp-area="Admin"
+                       asp-controller="ExpiringTrainings"
+                       asp-action="Index"
+                       asp-route-tab="ostala">
+
+                        <i class="fas fa-graduation-cap me-2"></i>
+                        Ostala polaganja
+
+                    </a>
+
+                </li>
+
+            </ul>
+
+            <!-- =====================================
+                 V3 MATRICA
+                 ===================================== -->
+            @if (aktivniTab == "v3")
+            {
+                if (!string.IsNullOrWhiteSpace(Model.V3Greska))
+                {
+                    <div class="alert alert-danger">
+
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+
+                        @Model.V3Greska
+
+                    </div>
+                }
+                else
+                {
+                    <!-- =================================
+                         TOOLBAR
+                         ================================= -->
+
+                    <div class="expiring-toolbar">
+
+                        <!-- SEARCH -->
+
+                        <div class="expiring-search">
+
+                            <div class="expiring-search-field">
+
+                                <i class="fas fa-search expiring-search-icon"></i>
+
+                                <input type="text"
+                                       id="v3Search"
+                                       class="form-control"
+                                       placeholder="Pretraži korisnike po imenu ili prezimenu..."
+                                       autocomplete="off"
+                                       value="@Model.Search"
+                                       aria-label="Pretraži korisnike" />
+
+                                <button type="button"
+                                        id="v3ClearSearch"
+                                        class="expiring-search-clear"
+                                        title="Očisti pretragu"
+                                        aria-label="Očisti pretragu">
+
+                                    <i class="fas fa-times"></i>
+
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                        <!-- PAGE SIZE -->
+
+                        <div class="expiring-page-size">
+
+                            <label for="v3PageSize" class="mb-0">
+                                Prikaži
+                            </label>
+
+                            <select id="v3PageSize"
+                                    class="form-select form-select-sm">
+
+                                <option value="25" selected>25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+
+                            </select>
+
+                            <span>korisnika</span>
+
+                        </div>
+
+                    </div>
+
+                    <!-- =================================
+                         BROJ PRONAĐENIH KORISNIKA
+                         ================================= -->
+
+                    <div class="expiring-results">
+
+                        <span>Pronađeno korisnika:</span>
+
+                        <strong id="v3ResultCount">
+                            @Model.V3Korisnici.Count
+                        </strong>
+
+                    </div>
+
+                    <!-- =================================
+                         TABELA
+                         ================================= -->
+
+                    <div class="table-responsive">
+
+                        <table class="table table-hover align-middle expiring-table"
+                               id="v3Table">
+
+                            <thead>
+
+                                <tr>
+
+                                    <th>
+                                        Korisnik
+                                    </th>
+
+                                    <th class="text-center">
+                                        Sporno
+                                    </th>
+
+                                    <th class="text-center">
+                                        Isteklo
+                                    </th>
+
+                                    <th class="text-center">
+                                        Ističe ≤60 dana
+                                    </th>
+
+                                    <th class="text-center">
+                                        Nema evidencije
+                                    </th>
+
+                                    <th class="text-end">
+                                        Profil
+                                    </th>
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody id="v3TableBody">
+
+                                @foreach (var korisnik in Model.V3Korisnici)
+                                {
+                                    <tr class="v3-user-row"
+                                        data-ime="@korisnik.Ime"
+                                        data-prezime="@korisnik.Prezime">
+
+                                        <td>
+
+                                            <span class="expiring-user-name">
+                                                @korisnik.ImePrezime
+                                            </span>
+
+                                        </td>
+
+                                        <td class="text-center">
+
+                                            <span class="badge bg-secondary">
+                                                @korisnik.BrojSpornih
+                                            </span>
+
+                                        </td>
+
+                                        <td class="text-center">
+
+                                            @if (korisnik.BrojIsteklih > 0)
+                                            {
+                                                <span class="badge bg-danger">
+                                                    @korisnik.BrojIsteklih
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+
+                                        </td>
+
+                                        <td class="text-center">
+
+                                            @if (korisnik.BrojUskoroIstice > 0)
+                                            {
+                                                <span class="badge bg-info">
+                                                    @korisnik.BrojUskoroIstice
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+
+                                        </td>
+
+                                        <td class="text-center">
+
+                                            @if (korisnik.BrojBezEvidencije > 0)
+                                            {
+                                                <span class="badge bg-warning text-dark">
+                                                    @korisnik.BrojBezEvidencije
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+
+                                        </td>
+
+                                        <td class="text-end">
+
+                                            @if (!string.IsNullOrWhiteSpace(korisnik.UserId))
+                                            {
+                                                <a asp-area="Admin"
+                                                   asp-controller="InternalUsersManagement"
+                                                   asp-action="Details"
+                                                   asp-route-userId="@korisnik.UserId"
+                                                   class="btn btn-sm btn-outline-primary expiring-profile-btn">
+
+                                                    <i class="fas fa-user me-1"></i>
+                                                    Profil
+
+                                                </a>
+                                            }
+
+                                        </td>
+
+                                    </tr>
+                                }
+
+                                <!-- PRAZNI REZULTATI -->
+
+                                <tr id="v3EmptyRow"
+                                    style="display:none;">
+
+                                    <td colspan="6"
+                                        class="text-center text-muted py-4">
+
+                                        <i class="fas fa-search me-2"></i>
+                                        Nema korisnika koji odgovaraju pretrazi.
+
+                                    </td>
+
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    <!-- =================================
+                         PAGINACIJA
+                         ================================= -->
+
+                    <div class="expiring-pagination"
+                         id="v3Pagination">
+
+                        <div class="expiring-page-info"
+                             id="v3ShowingInfo">
+
+                            Prikaz korisnika
+
+                        </div>
+
+                        <div class="expiring-pagination-buttons">
+
+                            <!-- PRVA -->
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="v3FirstPage"
+                                    title="Prva stranica"
+                                    aria-label="Prva stranica">
+
+                                <i class="fas fa-angle-double-left"></i>
+
+                            </button>
+
+                            <!-- PRETHODNA -->
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="v3PrevPage"
+                                    title="Prethodna stranica"
+                                    aria-label="Prethodna stranica">
+
+                                <i class="fas fa-angle-left"></i>
+
+                            </button>
+
+                            <!-- BROJ STRANICE -->
+
+                            <span id="v3CurrentPage"
+                                  class="expiring-current-page">
+
+                                1 / 1
+
+                            </span>
+
+                            <!-- SLJEDEĆA -->
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="v3NextPage"
+                                    title="Sljedeća stranica"
+                                    aria-label="Sljedeća stranica">
+
+                                <i class="fas fa-angle-right"></i>
+
+                            </button>
+
+                            <!-- ZADNJA -->
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="v3LastPage"
+                                    title="Zadnja stranica"
+                                    aria-label="Zadnja stranica">
+
+                                <i class="fas fa-angle-double-right"></i>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+                }
+            }
+
+            <!-- =====================================
+                 CUSTOM MATRICA
+                 ===================================== -->
+            @if (aktivniTab == "custom")
+            {
+                if (!string.IsNullOrWhiteSpace(Model.CustomGreska))
+                {
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        @Model.CustomGreska
+                    </div>
+                }
+                else
+                {
+                    <div class="expiring-toolbar">
+
+                        <div class="expiring-search">
+                            <div class="expiring-search-field">
+
+                                <i class="fas fa-search expiring-search-icon"></i>
+
+                                <input type="text"
+                                       id="customSearch"
+                                       class="form-control"
+                                       placeholder="Pretraži korisnike po imenu ili prezimenu..."
+                                       autocomplete="off"
+                                       value="@Model.Search"
+                                       aria-label="Pretraži Custom matricu" />
+
+                                <button type="button"
+                                        id="customClearSearch"
+                                        class="expiring-search-clear"
+                                        title="Očisti pretragu"
+                                        aria-label="Očisti pretragu">
+
+                                    <i class="fas fa-times"></i>
+
+                                </button>
+
+                            </div>
+                        </div>
+
+                        <div class="expiring-page-size">
+
+                            <label for="customPageSize" class="mb-0">
+                                Prikaži
+                            </label>
+
+                            <select id="customPageSize"
+                                    class="form-select form-select-sm">
+                                <option value="25" selected>25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+
+                            <span>korisnika</span>
+
+                        </div>
+
+                    </div>
+
+                    <div class="expiring-results">
+                        <span>Pronađeno korisnika:</span>
+                        <strong id="customResultCount">
+                            @Model.CustomKorisnici.Count
+                        </strong>
+                    </div>
+
+                    <div class="table-responsive">
+
+                        <table class="table table-hover align-middle expiring-table"
+                               id="customTable">
+
+                            <thead>
+                                <tr>
+                                    <th>Korisnik</th>
+
+                                    <th class="text-center">
+                                        Sporno
+                                    </th>
+
+                                    <th class="text-center">
+                                        Isteklo
+                                    </th>
+
+                                    <th class="text-center">
+                                        Ističe ≤60 dana
+                                    </th>
+
+                                    <th class="text-center">
+                                        Nema važeću
+                                    </th>
+
+                                    <th class="text-end">
+                                        Profil
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="customTableBody">
+
+                                @foreach (var korisnik in Model.CustomKorisnici)
+                                {
+                                    <tr class="custom-user-row"
+                                        data-ime="@korisnik.Ime"
+                                        data-prezime="@korisnik.Prezime">
+
+                                        <td>
+                                            <span class="expiring-user-name">
+                                                @korisnik.ImePrezime
+                                            </span>
+                                        </td>
+
+                                        <td class="text-center">
+                                            <span class="badge bg-secondary">
+                                                @korisnik.BrojSpornih
+                                            </span>
+                                        </td>
+
+                                        <td class="text-center">
+                                            @if (korisnik.BrojIsteklih > 0)
+                                            {
+                                                <span class="badge bg-danger">
+                                                    @korisnik.BrojIsteklih
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+                                        </td>
+
+                                        <td class="text-center">
+                                            @if (korisnik.BrojUskoroIstice > 0)
+                                            {
+                                                <span class="badge bg-info">
+                                                    @korisnik.BrojUskoroIstice
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+                                        </td>
+
+                                        <td class="text-center">
+                                            @if (korisnik.BrojBezEvidencije > 0)
+                                            {
+                                                <span class="badge bg-warning text-dark">
+                                                    @korisnik.BrojBezEvidencije
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+                                        </td>
+
+                                        <td class="text-end">
+                                            @if (!string.IsNullOrWhiteSpace(korisnik.UserId))
+                                            {
+                                                <a asp-area="Admin"
+                                                   asp-controller="InternalUsersManagement"
+                                                   asp-action="Details"
+                                                   asp-route-userId="@korisnik.UserId"
+                                                   class="btn btn-sm btn-outline-primary expiring-profile-btn">
+
+                                                    <i class="fas fa-user me-1"></i>
+                                                    Profil
+                                                </a>
+                                            }
+                                        </td>
+
+                                    </tr>
+                                }
+
+                                <tr id="customEmptyRow"
+                                    style="display:none;">
+
+                                    <td colspan="6"
+                                        class="text-center text-muted py-4">
+
+                                        <i class="fas fa-search me-2"></i>
+                                        Nema korisnika koji odgovaraju pretrazi.
+
+                                    </td>
+
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    <div class="expiring-pagination"
+                         id="customPagination">
+
+                        <div class="expiring-page-info"
+                             id="customShowingInfo">
+                            Prikaz korisnika
+                        </div>
+
+                        <div class="expiring-pagination-buttons">
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="customFirstPage"
+                                    title="Prva stranica">
+                                <i class="fas fa-angle-double-left"></i>
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="customPrevPage"
+                                    title="Prethodna stranica">
+                                <i class="fas fa-angle-left"></i>
+                            </button>
+
+                            <span id="customCurrentPage"
+                                  class="expiring-current-page">
+                                1 / 1
+                            </span>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="customNextPage"
+                                    title="Sljedeća stranica">
+                                <i class="fas fa-angle-right"></i>
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="customLastPage"
+                                    title="Zadnja stranica">
+                                <i class="fas fa-angle-double-right"></i>
+                            </button>
+
+                        </div>
+
+                    </div>
+                }
+            }
+
+
+            <!-- =====================================
+                 OSTALA POLAGANJA
+                 ===================================== -->
+            @if (aktivniTab == "ostala")
+            {
+                if (!string.IsNullOrWhiteSpace(Model.OstalaGreska))
+                {
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        @Model.OstalaGreska
+                    </div>
+                }
+                else
+                {
+                    <!-- =====================================
+                         PRETRAGA I BROJ REDOVA
+                         ===================================== -->
+
+                    <div class="expiring-toolbar">
+
+                        <div class="expiring-search">
+
+                            <div class="expiring-search-field">
+
+                                <i class="fas fa-search expiring-search-icon"></i>
+
+                                <input type="text"
+                                       id="ostalaSearch"
+                                       class="form-control"
+                                       placeholder="Pretraži korisnike po imenu ili prezimenu..."
+                                       autocomplete="off"
+                                       value="@Model.Search"
+                                       aria-label="Pretraži Ostala polaganja" />
+
+                                <button type="button"
+                                        id="ostalaClearSearch"
+                                        class="expiring-search-clear"
+                                        title="Očisti pretragu"
+                                        aria-label="Očisti pretragu">
+
+                                    <i class="fas fa-times"></i>
+
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                        <div class="expiring-page-size">
+
+                            <label for="ostalaPageSize" class="mb-0">
+                                Prikaži
+                            </label>
+
+                            <select id="ostalaPageSize"
+                                    class="form-select form-select-sm">
+
+                                <option value="25" selected>25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+
+                            </select>
+
+                            <span>korisnika</span>
+
+                        </div>
+
+                    </div>
+
+                    <!-- =====================================
+                         BROJ KORISNIKA
+                         ===================================== -->
+
+                    <div class="expiring-results">
+
+                        <span>Pronađeno korisnika:</span>
+
+                        <strong id="ostalaResultCount">
+                            @Model.OstalaPolaganjaKorisnici.Count
+                        </strong>
+
+                    </div>
+
+                    <!-- =====================================
+                         TABELA
+                         ===================================== -->
+
+                    <div class="table-responsive">
+
+                        <table class="table table-hover align-middle expiring-table"
+                               id="ostalaTable">
+
+                            <thead>
+                                <tr>
+
+                                    <th>
+                                        Korisnik
+                                    </th>
+
+                                    <th class="text-center">
+                                        Sporno
+                                    </th>
+
+                                    <th class="text-center">
+                                        Isteklo
+                                    </th>
+
+                                    <th class="text-center">
+                                        Ističe ≤60 dana
+                                    </th>
+
+                                    <th class="text-center">
+                                        Nema položene
+                                    </th>
+
+                                    <th class="text-end">
+                                        Profil
+                                    </th>
+
+                                </tr>
+                            </thead>
+
+                            <tbody id="ostalaTableBody">
+
+                                @foreach (var korisnik in Model.OstalaPolaganjaKorisnici)
+                                {
+                                    <tr class="ostala-user-row"
+                                        data-ime="@korisnik.Ime"
+                                        data-prezime="@korisnik.Prezime">
+
+                                        <td>
+                                            <span class="expiring-user-name">
+                                                @korisnik.ImePrezime
+                                            </span>
+                                        </td>
+
+                                        <td class="text-center">
+                                            <span class="badge bg-secondary">
+                                                @korisnik.BrojSpornih
+                                            </span>
+                                        </td>
+
+                                        <td class="text-center">
+
+                                            @if (korisnik.BrojIsteklih > 0)
+                                            {
+                                                <span class="badge bg-danger">
+                                                    @korisnik.BrojIsteklih
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+
+                                        </td>
+
+                                        <td class="text-center">
+
+                                            @if (korisnik.BrojUskoroIstice > 0)
+                                            {
+                                                <span class="badge bg-info">
+                                                    @korisnik.BrojUskoroIstice
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+
+                                        </td>
+
+                                        <td class="text-center">
+
+                                            @if (korisnik.BrojBezEvidencije > 0)
+                                            {
+                                                <span class="badge bg-warning text-dark">
+                                                    @korisnik.BrojBezEvidencije
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">0</span>
+                                            }
+
+                                        </td>
+
+                                        <td class="text-end">
+
+                                            @if (!string.IsNullOrWhiteSpace(korisnik.UserId))
+                                            {
+                                                <a asp-area="Admin"
+                                                   asp-controller="InternalUsersManagement"
+                                                   asp-action="Details"
+                                                   asp-route-userId="@korisnik.UserId"
+                                                   class="btn btn-sm btn-outline-primary expiring-profile-btn">
+
+                                                    <i class="fas fa-user me-1"></i>
+                                                    Profil
+
+                                                </a>
+                                            }
+
+                                        </td>
+
+                                    </tr>
+                                }
+
+                                <tr id="ostalaEmptyRow"
+                                    style="display:none;">
+
+                                    <td colspan="6"
+                                        class="text-center text-muted py-4">
+
+                                        <i class="fas fa-search me-2"></i>
+                                        Nema korisnika koji odgovaraju pretrazi.
+
+                                    </td>
+
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    <!-- =====================================
+                         PAGINACIJA
+                         ===================================== -->
+
+                    <div class="expiring-pagination"
+                         id="ostalaPagination">
+
+                        <div class="expiring-page-info"
+                             id="ostalaShowingInfo">
+
+                            Prikaz korisnika
+
+                        </div>
+
+                        <div class="expiring-pagination-buttons">
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="ostalaFirstPage"
+                                    title="Prva stranica">
+
+                                <i class="fas fa-angle-double-left"></i>
+
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="ostalaPrevPage"
+                                    title="Prethodna stranica">
+
+                                <i class="fas fa-angle-left"></i>
+
+                            </button>
+
+                            <span id="ostalaCurrentPage"
+                                  class="expiring-current-page">
+
+                                1 / 1
+
+                            </span>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="ostalaNextPage"
+                                    title="Sljedeća stranica">
+
+                                <i class="fas fa-angle-right"></i>
+
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="ostalaLastPage"
+                                    title="Zadnja stranica">
+
+                                <i class="fas fa-angle-double-right"></i>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+                }
+            }
+
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ==========================================
+     PRETRAGA, SORTIRANJE I PAGINACIJA V3 TABELE
+     ========================================== -->
+
+<script>
+    (function () {
+
+        function initializeV3Table() {
+
+            const tableBody =
+                document.getElementById('v3TableBody');
+
+            if (!tableBody)
+                return;
+
+            const searchInput =
+                document.getElementById('v3Search');
+
+            const clearSearchBtn =
+                document.getElementById('v3ClearSearch');
+
+            const pageSizeSelect =
+                document.getElementById('v3PageSize');
+
+            const resultCount =
+                document.getElementById('v3ResultCount');
+
+            const showingInfo =
+                document.getElementById('v3ShowingInfo');
+
+            const currentPageInfo =
+                document.getElementById('v3CurrentPage');
+
+            const firstBtn =
+                document.getElementById('v3FirstPage');
+
+            const prevBtn =
+                document.getElementById('v3PrevPage');
+
+            const nextBtn =
+                document.getElementById('v3NextPage');
+
+            const lastBtn =
+                document.getElementById('v3LastPage');
+
+            const emptyRow =
+                document.getElementById('v3EmptyRow');
+
+            const rows = Array.from(
+                tableBody.querySelectorAll('.v3-user-row')
+            );
+
+            let currentPage = 1;
+            let pageSize = 25;
+            let filteredRows = [];
+
+            const collator = new Intl.Collator('bs-BA', {
+                sensitivity: 'base',
+                numeric: true
+            });
+
+            rows.sort(function (a, b) {
+
+                const imeA = a.dataset.ime || '';
+                const imeB = b.dataset.ime || '';
+
+                const prezimeA = a.dataset.prezime || '';
+                const prezimeB = b.dataset.prezime || '';
+
+                const imeResult =
+                    collator.compare(imeA, imeB);
+
+                if (imeResult !== 0)
+                    return imeResult;
+
+                return collator.compare(
+                    prezimeA,
+                    prezimeB
+                );
+            });
+
+           @*      rows.sort(function (a, b) {
+
+        // Broj spornih predmeta (druga kolona).
+        const spornoA = parseInt(
+            a.cells[1]?.textContent.trim() || '0', 10
+        ) || 0;
+
+        const spornoB = parseInt(
+            b.cells[1]?.textContent.trim() || '0', 10
+        ) || 0;
+
+        // Sortiranje po broju spornih (najveći prvi).
+        if (spornoA !== spornoB)
+            return spornoB - spornoA;
+
+        // Ako je isti broj, sortiramo po prezimenu.
+        const prezimeResult = collator.compare(
+            a.dataset.prezime || '',
+            b.dataset.prezime || ''
+        );
+
+        if (prezimeResult !== 0)
+            return prezimeResult;
+
+        // Na kraju po imenu.
+        return collator.compare(
+            a.dataset.ime || '',
+            b.dataset.ime || ''
+        );
+    }); *@
+
+            // Redove fizički raspoređujemo
+            // prema abecednom redoslijedu.
+
+            rows.forEach(function (row) {
+                tableBody.insertBefore(row, emptyRow);
+            });
+
+            // ==========================================
+            // 2. NORMALIZACIJA PRETRAGE
+            // ==========================================
+            //
+            // "hadzic" -> "Hadžić"
+            // "djozo"  -> "Đozo"
+            //
+            // Ne zahtijevamo dijakritičke znakove.
+            // ==========================================
+
+            function normalizeText(value) {
+
+                return (value || '')
+                    .toLocaleLowerCase('bs-BA')
+                    .replace(/đ/g, 'dj')
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .trim();
+            }
+
+            // Unaprijed pripremamo tekst za pretragu.
+
+            rows.forEach(function (row) {
+
+                row.dataset.searchText = normalizeText(
+                    (row.dataset.ime || '') + ' ' +
+                    (row.dataset.prezime || '')
+                );
+            });
+
+            // ==========================================
+            // 3. FILTRIRANJE KORISNIKA
+            // ==========================================
+            //
+            // Svaka unesena riječ provjerava se
+            // nezavisno.
+            //
+            // Zato rade i:
+            // "Amir Hadžić"
+            // "Hadžić Amir"
+            // "hadzic amir"
+            // ==========================================
+
+            function applyFilter() {
+
+                const query = normalizeText(
+                    searchInput.value
+                );
+
+                const rijeci = query
+                    .split(/\s+/)
+                    .filter(x => x.length > 0);
+
+                filteredRows = rows.filter(function (row) {
+
+                    const tekst =
+                        row.dataset.searchText || '';
+
+                    return rijeci.every(function (rijec) {
+                        return tekst.includes(rijec);
+                    });
+                });
+
+                currentPage = 1;
+
+                updateClearButton();
+
+                renderTable();
+            }
+
+            // ==========================================
+            // 4. PRIKAZ / SAKRIVANJE X DUGMETA
+            // ==========================================
+
+            function updateClearButton() {
+
+                const imaTeksta =
+                    searchInput.value.trim().length > 0;
+
+                clearSearchBtn.style.display =
+                    imaTeksta ? 'flex' : 'none';
+            }
+
+            // ==========================================
+            // 5. RENDEROVANJE STRANICE
+            // ==========================================
+
+            function renderTable() {
+
+                const totalResults = filteredRows.length;
+
+                const totalPages = Math.max(
+                    1,
+                    Math.ceil(totalResults / pageSize)
+                );
+
+                currentPage = Math.min(
+                    Math.max(currentPage, 1),
+                    totalPages
+                );
+
+                const startIndex =
+                    (currentPage - 1) * pageSize;
+
+                const endIndex = Math.min(
+                    startIndex + pageSize,
+                    totalResults
+                );
+
+                // Sakrivamo sve redove.
+
+                rows.forEach(function (row) {
+                    row.style.display = 'none';
+                });
+
+                // Prikazujemo samo redove
+                // trenutne stranice.
+
+                filteredRows
+                    .slice(startIndex, endIndex)
+                    .forEach(function (row) {
+                        row.style.display = '';
+                    });
+
+                // =====================================
+                // BROJ REZULTATA
+                // =====================================
+
+                resultCount.textContent =
+                    totalResults.toLocaleString('bs-BA');
+
+                if (totalResults === 0) {
+
+                    emptyRow.style.display = '';
+
+                    showingInfo.textContent =
+                        'Nema rezultata';
+
+                } else {
+
+                    emptyRow.style.display = 'none';
+
+                    showingInfo.textContent =
+                        'Prikazano ' +
+                        (startIndex + 1) +
+                        '–' +
+                        endIndex +
+                        ' od ' +
+                        totalResults.toLocaleString('bs-BA') +
+                        ' korisnika';
+                }
+
+                // =====================================
+                // BROJ STRANICE
+                // =====================================
+
+                currentPageInfo.textContent =
+                    currentPage + ' / ' + totalPages;
+
+                // =====================================
+                // DUGMAD ZA PAGINACIJU
+                // =====================================
+
+                firstBtn.disabled =
+                    currentPage <= 1;
+
+                prevBtn.disabled =
+                    currentPage <= 1;
+
+                nextBtn.disabled =
+                    currentPage >= totalPages;
+
+                lastBtn.disabled =
+                    currentPage >= totalPages;
+            }
+
+            // ==========================================
+            // 6. PRETRAGA
+            // ==========================================
+
+            searchInput.addEventListener(
+                'input',
+                applyFilter
+            );
+
+            // ==========================================
+            // 7. BRISANJE PRETRAGE
+            // ==========================================
+
+            clearSearchBtn.addEventListener(
+                'click',
+                function () {
+
+                    searchInput.value = '';
+
+                    applyFilter();
+
+                    searchInput.focus();
+                }
+            );
+
+            // ==========================================
+            // 8. PROMJENA BROJA REDOVA
+            // ==========================================
+
+            pageSizeSelect.addEventListener(
+                'change',
+                function () {
+
+                    pageSize = parseInt(
+                        this.value,
+                        10
+                    ) || 25;
+
+                    currentPage = 1;
+
+                    renderTable();
+                }
+            );
+
+            // ==========================================
+            // 9. PRVA STRANICA
+            // ==========================================
+
+            firstBtn.addEventListener(
+                'click',
+                function () {
+
+                    currentPage = 1;
+
+                    renderTable();
+                }
+            );
+
+            // ==========================================
+            // 10. PRETHODNA STRANICA
+            // ==========================================
+
+            prevBtn.addEventListener(
+                'click',
+                function () {
+
+                    if (currentPage > 1) {
+
+                        currentPage--;
+
+                        renderTable();
+                    }
+                }
+            );
+
+            // ==========================================
+            // 11. SLJEDEĆA STRANICA
+            // ==========================================
+
+            nextBtn.addEventListener(
+                'click',
+                function () {
+
+                    const totalPages = Math.max(
+                        1,
+                        Math.ceil(
+                            filteredRows.length / pageSize
+                        )
+                    );
+
+                    if (currentPage < totalPages) {
+
+                        currentPage++;
+
+                        renderTable();
+                    }
+                }
+            );
+
+            // ==========================================
+            // 12. ZADNJA STRANICA
+            // ==========================================
+
+            lastBtn.addEventListener(
+                'click',
+                function () {
+
+                    currentPage = Math.max(
+                        1,
+                        Math.ceil(
+                            filteredRows.length / pageSize
+                        )
+                    );
+
+                    renderTable();
+                }
+            );
+
+            // ==========================================
+            // 13. INICIJALIZACIJA
+            // ==========================================
+
+            applyFilter();
+        }
+
+        if (document.readyState === 'loading') {
+
+            document.addEventListener(
+                'DOMContentLoaded',
+                initializeV3Table
+            );
+
+        } else {
+
+            initializeV3Table();
+        }
+
+    })();
+</script>
+
+
+<script>
+    (function () {
+
+        function initializeCustomTable() {
+
+            const tableBody =
+                document.getElementById('customTableBody');
+
+            if (!tableBody)
+                return;
+
+            const searchInput =
+                document.getElementById('customSearch');
+
+            const clearBtn =
+                document.getElementById('customClearSearch');
+
+            const pageSizeSelect =
+                document.getElementById('customPageSize');
+
+            const resultCount =
+                document.getElementById('customResultCount');
+
+            const showingInfo =
+                document.getElementById('customShowingInfo');
+
+            const currentPageInfo =
+                document.getElementById('customCurrentPage');
+
+            const firstBtn =
+                document.getElementById('customFirstPage');
+
+            const prevBtn =
+                document.getElementById('customPrevPage');
+
+            const nextBtn =
+                document.getElementById('customNextPage');
+
+            const lastBtn =
+                document.getElementById('customLastPage');
+
+            const emptyRow =
+                document.getElementById('customEmptyRow');
+
+            const rows = Array.from(
+                tableBody.querySelectorAll('.custom-user-row')
+            );
+
+            let currentPage = 1;
+            let pageSize = 25;
+            let filteredRows = [];
+
+            const collator = new Intl.Collator('bs-BA', {
+                sensitivity: 'variant',
+                numeric: true
+            });
+
+            // Sortiranje: IME, pa PREZIME.
+
+            rows.sort(function (a, b) {
+
+                const imeResult = collator.compare(
+                    a.dataset.ime || '',
+                    b.dataset.ime || ''
+                );
+
+                if (imeResult !== 0)
+                    return imeResult;
+
+                return collator.compare(
+                    a.dataset.prezime || '',
+                    b.dataset.prezime || ''
+                );
+            });
+
+            rows.forEach(function (row) {
+                tableBody.insertBefore(row, emptyRow);
+            });
+
+            // Pretraga bez dijakritika.
+
+            function normalizeText(value) {
+
+                return (value || '')
+                    .toLocaleLowerCase('bs-BA')
+                    .replace(/đ/g, 'dj')
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .trim();
+            }
+
+            rows.forEach(function (row) {
+
+                row.dataset.searchText = normalizeText(
+                    (row.dataset.ime || '') + ' ' +
+                    (row.dataset.prezime || '')
+                );
+            });
+
+            function renderTable() {
+
+                const total = filteredRows.length;
+
+                const totalPages = Math.max(
+                    1,
+                    Math.ceil(total / pageSize)
+                );
+
+                currentPage = Math.min(
+                    Math.max(currentPage, 1),
+                    totalPages
+                );
+
+                const start = (currentPage - 1) * pageSize;
+                const end = Math.min(start + pageSize, total);
+
+                rows.forEach(function (row) {
+                    row.style.display = 'none';
+                });
+
+                filteredRows
+                    .slice(start, end)
+                    .forEach(function (row) {
+                        row.style.display = '';
+                    });
+
+                resultCount.textContent =
+                    total.toLocaleString('bs-BA');
+
+                emptyRow.style.display =
+                    total === 0 ? '' : 'none';
+
+                showingInfo.textContent =
+                    total === 0
+                        ? 'Nema rezultata'
+                        : 'Prikazano ' +
+                          (start + 1) +
+                          '–' +
+                          end +
+                          ' od ' +
+                          total.toLocaleString('bs-BA') +
+                          ' korisnika';
+
+                currentPageInfo.textContent =
+                    currentPage + ' / ' + totalPages;
+
+                firstBtn.disabled = currentPage <= 1;
+                prevBtn.disabled = currentPage <= 1;
+                nextBtn.disabled = currentPage >= totalPages;
+                lastBtn.disabled = currentPage >= totalPages;
+            }
+
+            function applyFilter() {
+
+                const query = normalizeText(
+                    searchInput.value
+                );
+
+                const rijeci = query
+                    .split(/\s+/)
+                    .filter(x => x.length > 0);
+
+                filteredRows = rows.filter(function (row) {
+
+                    const tekst = row.dataset.searchText || '';
+
+                    return rijeci.every(function (rijec) {
+                        return tekst.includes(rijec);
+                    });
+                });
+
+                currentPage = 1;
+
+                clearBtn.style.display =
+                    searchInput.value.trim()
+                        ? 'flex'
+                        : 'none';
+
+                renderTable();
+            }
+
+            searchInput.addEventListener(
+                'input',
+                applyFilter
+            );
+
+            clearBtn.addEventListener('click', function () {
+
+                searchInput.value = '';
+
+                applyFilter();
+
+                searchInput.focus();
+            });
+
+            pageSizeSelect.addEventListener(
+                'change',
+                function () {
+
+                    pageSize = parseInt(this.value, 10) || 25;
+
+                    currentPage = 1;
+
+                    renderTable();
+                }
+            );
+
+            firstBtn.addEventListener('click', function () {
+
+                currentPage = 1;
+                renderTable();
+            });
+
+            prevBtn.addEventListener('click', function () {
+
+                if (currentPage > 1) {
+                    currentPage--;
+                    renderTable();
+                }
+            });
+
+            nextBtn.addEventListener('click', function () {
+
+                const totalPages = Math.max(
+                    1,
+                    Math.ceil(filteredRows.length / pageSize)
+                );
+
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    renderTable();
+                }
+            });
+
+            lastBtn.addEventListener('click', function () {
+
+                currentPage = Math.max(
+                    1,
+                    Math.ceil(filteredRows.length / pageSize)
+                );
+
+                renderTable();
+            });
+
+            applyFilter();
+        }
+
+        if (document.readyState === 'loading') {
+
+            document.addEventListener(
+                'DOMContentLoaded',
+                initializeCustomTable
+            );
+
+        } else {
+
+            initializeCustomTable();
+        }
+
+    })();
+</script>
+
+
+<script>
+    (function () {
+
+        function initializeOstalaTable() {
+
+            const tableBody =
+                document.getElementById('ostalaTableBody');
+
+            if (!tableBody)
+                return;
+
+            const searchInput =
+                document.getElementById('ostalaSearch');
+
+            const clearBtn =
+                document.getElementById('ostalaClearSearch');
+
+            const pageSizeSelect =
+                document.getElementById('ostalaPageSize');
+
+            const resultCount =
+                document.getElementById('ostalaResultCount');
+
+            const showingInfo =
+                document.getElementById('ostalaShowingInfo');
+
+            const currentPageInfo =
+                document.getElementById('ostalaCurrentPage');
+
+            const firstBtn =
+                document.getElementById('ostalaFirstPage');
+
+            const prevBtn =
+                document.getElementById('ostalaPrevPage');
+
+            const nextBtn =
+                document.getElementById('ostalaNextPage');
+
+            const lastBtn =
+                document.getElementById('ostalaLastPage');
+
+            const emptyRow =
+                document.getElementById('ostalaEmptyRow');
+
+            const rows = Array.from(
+                tableBody.querySelectorAll('.ostala-user-row')
+            );
+
+            let currentPage = 1;
+            let pageSize = 25;
+            let filteredRows = [];
+
+            // ==========================================
+            // 1. ABECEDNO SORTIRANJE
+            // ==========================================
+
+            const collator = new Intl.Collator('bs-BA', {
+                sensitivity: 'variant',
+                numeric: true
+            });
+
+            rows.sort(function (a, b) {
+
+                const imeResult = collator.compare(
+                    a.dataset.ime || '',
+                    b.dataset.ime || ''
+                );
+
+                if (imeResult !== 0)
+                    return imeResult;
+
+                return collator.compare(
+                    a.dataset.prezime || '',
+                    b.dataset.prezime || ''
+                );
+            });
+
+            rows.forEach(function (row) {
+                tableBody.insertBefore(row, emptyRow);
+            });
+
+            // ==========================================
+            // 2. NORMALIZACIJA PRETRAGE
+            // ==========================================
+
+            function normalizeText(value) {
+
+                return (value || '')
+                    .toLocaleLowerCase('bs-BA')
+                    .replace(/đ/g, 'dj')
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .trim();
+            }
+
+            rows.forEach(function (row) {
+
+                row.dataset.searchText = normalizeText(
+                    (row.dataset.ime || '') + ' ' +
+                    (row.dataset.prezime || '')
+                );
+            });
+
+            // ==========================================
+            // 3. RENDEROVANJE TABELE
+            // ==========================================
+
+            function renderTable() {
+
+                const total = filteredRows.length;
+
+                const totalPages = Math.max(
+                    1,
+                    Math.ceil(total / pageSize)
+                );
+
+                currentPage = Math.min(
+                    Math.max(currentPage, 1),
+                    totalPages
+                );
+
+                const start =
+                    (currentPage - 1) * pageSize;
+
+                const end = Math.min(
+                    start + pageSize,
+                    total
+                );
+
+                rows.forEach(function (row) {
+                    row.style.display = 'none';
+                });
+
+                filteredRows
+                    .slice(start, end)
+                    .forEach(function (row) {
+                        row.style.display = '';
+                    });
+
+                resultCount.textContent =
+                    total.toLocaleString('bs-BA');
+
+                emptyRow.style.display =
+                    total === 0 ? '' : 'none';
+
+                showingInfo.textContent =
+                    total === 0
+                        ? 'Nema rezultata'
+                        : 'Prikazano ' +
+                          (start + 1) +
+                          '–' +
+                          end +
+                          ' od ' +
+                          total.toLocaleString('bs-BA') +
+                          ' korisnika';
+
+                currentPageInfo.textContent =
+                    currentPage + ' / ' + totalPages;
+
+                firstBtn.disabled =
+                    currentPage <= 1;
+
+                prevBtn.disabled =
+                    currentPage <= 1;
+
+                nextBtn.disabled =
+                    currentPage >= totalPages;
+
+                lastBtn.disabled =
+                    currentPage >= totalPages;
+            }
+
+            // ==========================================
+            // 4. FILTRIRANJE
+            // ==========================================
+
+            function applyFilter() {
+
+                const query = normalizeText(
+                    searchInput.value
+                );
+
+                const rijeci = query
+                    .split(/\s+/)
+                    .filter(x => x.length > 0);
+
+                filteredRows = rows.filter(function (row) {
+
+                    const tekst =
+                        row.dataset.searchText || '';
+
+                    return rijeci.every(function (rijec) {
+                        return tekst.includes(rijec);
+                    });
+                });
+
+                currentPage = 1;
+
+                clearBtn.style.display =
+                    searchInput.value.trim()
+                        ? 'flex'
+                        : 'none';
+
+                renderTable();
+            }
+
+            // ==========================================
+            // 5. EVENTI
+            // ==========================================
+
+            searchInput.addEventListener(
+                'input',
+                applyFilter
+            );
+
+            clearBtn.addEventListener(
+                'click',
+                function () {
+
+                    searchInput.value = '';
+
+                    applyFilter();
+
+                    searchInput.focus();
+                }
+            );
+
+            pageSizeSelect.addEventListener(
+                'change',
+                function () {
+
+                    pageSize =
+                        parseInt(this.value, 10) || 25;
+
+                    currentPage = 1;
+
+                    renderTable();
+                }
+            );
+
+            firstBtn.addEventListener(
+                'click',
+                function () {
+
+                    currentPage = 1;
+
+                    renderTable();
+                }
+            );
+
+            prevBtn.addEventListener(
+                'click',
+                function () {
+
+                    if (currentPage > 1) {
+                        currentPage--;
+                        renderTable();
+                    }
+                }
+            );
+
+            nextBtn.addEventListener(
+                'click',
+                function () {
+
+                    const totalPages = Math.max(
+                        1,
+                        Math.ceil(
+                            filteredRows.length / pageSize
+                        )
+                    );
+
+                    if (currentPage < totalPages) {
+                        currentPage++;
+                        renderTable();
+                    }
+                }
+            );
+
+            lastBtn.addEventListener(
+                'click',
+                function () {
+
+                    currentPage = Math.max(
+                        1,
+                        Math.ceil(
+                            filteredRows.length / pageSize
+                        )
+                    );
+
+                    renderTable();
+                }
+            );
+
+            // ==========================================
+            // 6. INICIJALIZACIJA
+            // ==========================================
+
+            applyFilter();
+        }
+
+        if (document.readyState === 'loading') {
+
+            document.addEventListener(
+                'DOMContentLoaded',
+                initializeOstalaTable
+            );
+
+        } else {
+
+            initializeOstalaTable();
+        }
+
+    })();
+</script>
+
+
