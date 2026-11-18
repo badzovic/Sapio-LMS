@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Identity;
 using SIA.Sapio_LMS.Areas.Admin.Models;
+using SIA.Sapio_LMS.Services;
 
 namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 {
@@ -16,15 +18,28 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
 
+        // Servisi za LMS matrice
+        private readonly UserCustomTrainingMatrixService _userCustomTrainingMatrixService;
+        private readonly UserOtherTrainingsService _userOtherTrainingsService;
+
         public SeasonalUsersManagementController(
             ApplicationDbContext dbContext,
             UserManager<ApplicationUser> userManager,
-            RoleManager<IdentityRole> roleManager)
+            RoleManager<IdentityRole> roleManager,
+            UserCustomTrainingMatrixService userCustomTrainingMatrixService,
+            UserOtherTrainingsService userOtherTrainingsService)
         {
             _dbContext = dbContext;
             _userManager = userManager;
             _roleManager = roleManager;
+
+            _userCustomTrainingMatrixService = userCustomTrainingMatrixService;
+            _userOtherTrainingsService = userOtherTrainingsService;
         }
+
+        // ============================================================
+        // DETALJI SEZONSKOG KORISNIKA
+        // ============================================================
 
         public async Task<IActionResult> Details(int id, string? returnUrl = null)
         {
@@ -37,7 +52,9 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 return NotFound();
 
             var lokalniUser = await _dbContext.KORISNICI
-                .FirstOrDefaultAsync(x => x.ID == id && x.TIP_KORISNIKA_ID == seasonalTipId.Value);
+                .FirstOrDefaultAsync(x =>
+                    x.ID == id &&
+                    x.TIP_KORISNIKA_ID == seasonalTipId.Value);
 
             if (lokalniUser == null)
                 return NotFound();
@@ -68,10 +85,12 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 
             ViewBag.UserRoles = userRoles;
             ViewBag.AllRoles = allRoles;
+
             ViewBag.IsActive =
                 lokalniUser.AKTIVAN == "Y" &&
                 identityUser?.IsActive == true &&
                 identityUser.IsDeleted == false;
+
             ViewBag.TipKorisnikaText = "Sezonski radnik";
 
             var model = new ExternalUserDetailsVM
@@ -91,11 +110,59 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             };
 
             ViewBag.ReturnUrl = string.IsNullOrWhiteSpace(returnUrl)
-               ? Url.Action("Index", "Users", new { area = "Admin", status = "all", type = "all" })
-               : returnUrl;
+                ? Url.Action(
+                    "Index",
+                    "Users",
+                    new
+                    {
+                        area = "Admin",
+                        status = "all",
+                        type = "all"
+                    })
+                : returnUrl;
+
+            // =====================================================
+            // CUSTOM MATRICA - SEZONSKI KORISNIK
+            // =====================================================
+            // Sezonski korisnici nemaju V3 matricu.
+            // Drugi argument je null.
+            // Servis koristi lokalni KORISNICI.ID.
+            // =====================================================
+
+            ViewBag.CustomTrainingMatrix =
+                await _userCustomTrainingMatrixService.GetForKorisnikAsync(
+                    lokalniUser.ID,
+                    null
+                );
+
+            // =====================================================
+            // OSTALA POLAGANJA - SEZONSKI KORISNIK
+            // =====================================================
+            // LMS dodjele i polaganja izvan Custom matrice.
+            // =====================================================
+
+            ViewBag.OtherTrainings =
+                await _userOtherTrainingsService.GetForKorisnikAsync(
+                    lokalniUser.ID,
+                    null
+                );
+
+            // =====================================================
+            // IDENTITY USER ID ZA PARTIALE
+            // =====================================================
+            // Koristi se za:
+            // - Ručnu dodjelu testa
+            // - Historiju polaganja
+            // =====================================================
+
+            ViewData["MatrixUserId"] = lokalniUser.USER_ID;
 
             return View(model);
         }
+
+        // ============================================================
+        // PROMJENA ROLE
+        // ============================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -114,20 +181,26 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 
             if (seasonalTipId == null)
             {
-                TempData["ImportMessage"] = "Tip korisnika 'Sezonski radnik' nije pronađen.";
+                TempData["ImportMessage"] =
+                    "Tip korisnika 'Sezonski radnik' nije pronađen.";
+
                 return RedirectToAction(nameof(Details), new { id });
             }
 
             var lokalniUser = await _dbContext.KORISNICI
-                .FirstOrDefaultAsync(x => x.ID == id && x.TIP_KORISNIKA_ID == seasonalTipId.Value);
+                .FirstOrDefaultAsync(x =>
+                    x.ID == id &&
+                    x.TIP_KORISNIKA_ID == seasonalTipId.Value);
 
-            if (lokalniUser == null || string.IsNullOrWhiteSpace(lokalniUser.USER_ID))
+            if (lokalniUser == null ||
+                string.IsNullOrWhiteSpace(lokalniUser.USER_ID))
             {
                 TempData["ImportMessage"] = "Korisnik nije pronađen.";
                 return RedirectToAction(nameof(Details), new { id });
             }
 
             var user = await _userManager.FindByIdAsync(lokalniUser.USER_ID);
+
             if (user == null)
             {
                 TempData["ImportMessage"] = "Identity korisnik nije pronađen.";
@@ -148,12 +221,19 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 
                 if (!result.Succeeded)
                 {
-                    TempData["ImportMessage"] = "Uklanjanje role nije uspjelo.";
-                    TempData["ImportErrors"] = string.Join("\n", result.Errors.Select(e => $"{e.Code}: {e.Description}"));
+                    TempData["ImportMessage"] =
+                        "Uklanjanje role nije uspjelo.";
+
+                    TempData["ImportErrors"] = string.Join(
+                        "\n",
+                        result.Errors.Select(e =>
+                            $"{e.Code}: {e.Description}"));
+
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
-                TempData["ImportMessage"] = $"Rola '{roleName}' je uklonjena korisniku {user.UserName}.";
+                TempData["ImportMessage"] =
+                    $"Rola '{roleName}' je uklonjena korisniku {user.UserName}.";
             }
             else
             {
@@ -161,16 +241,27 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 
                 if (!result.Succeeded)
                 {
-                    TempData["ImportMessage"] = "Dodjela role nije uspjela.";
-                    TempData["ImportErrors"] = string.Join("\n", result.Errors.Select(e => $"{e.Code}: {e.Description}"));
+                    TempData["ImportMessage"] =
+                        "Dodjela role nije uspjela.";
+
+                    TempData["ImportErrors"] = string.Join(
+                        "\n",
+                        result.Errors.Select(e =>
+                            $"{e.Code}: {e.Description}"));
+
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
-                TempData["ImportMessage"] = $"Rola '{roleName}' je dodijeljena korisniku {user.UserName}.";
+                TempData["ImportMessage"] =
+                    $"Rola '{roleName}' je dodijeljena korisniku {user.UserName}.";
             }
 
             return RedirectToAction(nameof(Details), new { id });
         }
+
+        // ============================================================
+        // AKTIVACIJA / DEAKTIVACIJA SEZONSKOG KORISNIKA
+        // ============================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -373,6 +464,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             }
         }
 
+        // ============================================================
+        // RESET PASSWORD
+        // ============================================================
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(int id)
@@ -386,38 +481,59 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 
             if (seasonalTipId == null)
             {
-                TempData["ImportMessage"] = "Tip korisnika 'Sezonski radnik' nije pronađen.";
+                TempData["ImportMessage"] =
+                    "Tip korisnika 'Sezonski radnik' nije pronađen.";
+
                 return RedirectToAction(nameof(Details), new { id });
             }
 
             var lokalniUser = await _dbContext.KORISNICI
-                .FirstOrDefaultAsync(x => x.ID == id && x.TIP_KORISNIKA_ID == seasonalTipId.Value);
+                .FirstOrDefaultAsync(x =>
+                    x.ID == id &&
+                    x.TIP_KORISNIKA_ID == seasonalTipId.Value);
 
-            if (lokalniUser == null || string.IsNullOrWhiteSpace(lokalniUser.USER_ID))
+            if (lokalniUser == null ||
+                string.IsNullOrWhiteSpace(lokalniUser.USER_ID))
             {
                 TempData["ImportMessage"] = "Korisnik nije pronađen.";
-                TempData["ImportErrors"] = "Nije moguće resetovati password.";
+                TempData["ImportErrors"] =
+                    "Nije moguće resetovati password.";
+
                 return RedirectToAction(nameof(Details), new { id });
             }
 
             var user = await _userManager.FindByIdAsync(lokalniUser.USER_ID);
+
             if (user == null)
             {
-                TempData["ImportMessage"] = "Identity korisnik nije pronađen.";
+                TempData["ImportMessage"] =
+                    "Identity korisnik nije pronađen.";
+
                 return RedirectToAction(nameof(Details), new { id });
             }
 
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
+
+            var result = await _userManager.ResetPasswordAsync(
+                user,
+                token,
+                newPassword);
 
             if (!result.Succeeded)
             {
                 TempData["ImportMessage"] = "Reset password nije uspio.";
-                TempData["ImportErrors"] = string.Join("\n", result.Errors.Select(e => $"{e.Code}: {e.Description}"));
+
+                TempData["ImportErrors"] = string.Join(
+                    "\n",
+                    result.Errors.Select(e =>
+                        $"{e.Code}: {e.Description}"));
+
                 return RedirectToAction(nameof(Details), new { id });
             }
 
-            TempData["ImportMessage"] = $"Password je resetovan za korisnika {user.UserName}.";
+            TempData["ImportMessage"] =
+                $"Password je resetovan za korisnika {user.UserName}.";
+
             return RedirectToAction(nameof(Details), new { id });
         }
     }

@@ -1,4 +1,5 @@
 ﻿@using SIA.Sapio_LMS.Areas.Admin.Models
+@using SIA.Sapio_LMS.Models
 @model ExternalUserDetailsVM
 
 @{
@@ -11,6 +12,16 @@
     var tipKorisnikaText = ViewBag.TipKorisnikaText as string ?? "-";
     var returnUrl = ViewBag.ReturnUrl as string
         ?? Url.Action("Index", "Users", new { area = "Admin", status = "all", type = "all" });
+
+    // =====================================================
+    // LMS MATRICE SEZONSKOG KORISNIKA
+    // =====================================================
+
+    var customMatrix = ViewBag.CustomTrainingMatrix
+        as UserCustomTrainingMatrixVM;
+
+    var otherTrainings = ViewBag.OtherTrainings
+        as UserOtherTrainingsVM;
 }
 
 <div class="container-fluid">
@@ -111,4 +122,23 @@
             </small>
         </div>
     </div>
+
+    <!-- =====================================================
+         CUSTOM MATRICA OBUKA - SEZONSKI KORISNIK
+         ===================================================== -->
+    @if (customMatrix != null)
+    {
+        <partial name="_UserCustomTrainingMatrix"
+                 model="customMatrix" />
+    }
+
+    <!-- =====================================================
+         OSTALA POLAGANJA - SEZONSKI KORISNIK
+         ===================================================== -->
+    @if (otherTrainings != null)
+    {
+        <partial name="_UserOtherTrainings"
+                 model="otherTrainings" />
+    }
+
 </div>

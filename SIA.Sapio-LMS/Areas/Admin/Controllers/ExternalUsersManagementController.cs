@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -17,17 +18,30 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly ExternalUsersApiService _externalUsersApiService;
 
+        // Servisi za LMS matrice
+        private readonly UserCustomTrainingMatrixService _userCustomTrainingMatrixService;
+        private readonly UserOtherTrainingsService _userOtherTrainingsService;
+
         public ExternalUsersManagementController(
             ApplicationDbContext dbContext,
             UserManager<ApplicationUser> userManager,
             RoleManager<IdentityRole> roleManager,
-            ExternalUsersApiService externalUsersApiService)
+            ExternalUsersApiService externalUsersApiService,
+            UserCustomTrainingMatrixService userCustomTrainingMatrixService,
+            UserOtherTrainingsService userOtherTrainingsService)
         {
             _dbContext = dbContext;
             _userManager = userManager;
             _roleManager = roleManager;
             _externalUsersApiService = externalUsersApiService;
+
+            _userCustomTrainingMatrixService = userCustomTrainingMatrixService;
+            _userOtherTrainingsService = userOtherTrainingsService;
         }
+
+        // ============================================================
+        // DETALJI EKSTERNOG KORISNIKA
+        // ============================================================
 
         public async Task<IActionResult> Details(int id, string? returnUrl = null)
         {
@@ -74,11 +88,17 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 
             ViewBag.UserRoles = userRoles;
             ViewBag.AllRoles = allRoles;
+
             ViewBag.IsActive =
                 lokalniUser.AKTIVAN == "Y" &&
                 identityUser?.IsActive == true &&
                 identityUser.IsDeleted == false;
-            ViewBag.TipKorisnikaText = string.IsNullOrWhiteSpace(tipKorisnikaText) ? "-" : tipKorisnikaText;
+
+            ViewBag.TipKorisnikaText =
+                string.IsNullOrWhiteSpace(tipKorisnikaText)
+                    ? "-"
+                    : tipKorisnikaText;
+
             ViewBag.Companies = kompanije
                 .Select(x => new SelectListItem
                 {
@@ -97,22 +117,70 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 ImeOca = lokalniUser.IME_OCA,
                 MjestoRodjenja = lokalniUser.MJESTO_RODJENJA,
                 Email = identityUser?.Email ?? lokalniUser.EMAIL,
+
                 Kompanija = lokalniUser.Kompanija != null
                     ? lokalniUser.Kompanija.NAZIV
                     : lokalniUser.KOMPANIJA,
+
                 KompanijaId = lokalniUser.KOMPANIJA_ID,
                 TipKorisnikaId = lokalniUser.TIP_KORISNIKA_ID,
                 Aktivan = lokalniUser.AKTIVAN
             };
-            
 
             ViewBag.ReturnUrl = string.IsNullOrWhiteSpace(returnUrl)
-                ? Url.Action("Index", "Users", new { area = "Admin", status = "all", type = "all" })
+                ? Url.Action(
+                    "Index",
+                    "Users",
+                    new
+                    {
+                        area = "Admin",
+                        status = "all",
+                        type = "all"
+                    })
                 : returnUrl;
+
+            // =====================================================
+            // CUSTOM MATRICA - EKSTERNI KORISNIK
+            // =====================================================
+            // Eksterni korisnici nemaju V3 matricu.
+            // Drugi argument je null.
+            // Servis koristi lokalni KORISNICI.ID.
+            // =====================================================
+
+            ViewBag.CustomTrainingMatrix =
+                await _userCustomTrainingMatrixService.GetForKorisnikAsync(
+                    lokalniUser.ID,
+                    null
+                );
+
+            // =====================================================
+            // OSTALA POLAGANJA - EKSTERNI KORISNIK
+            // =====================================================
+            // Prikaz LMS dodjela i polaganja izvan Custom matrice.
+            // =====================================================
+
+            ViewBag.OtherTrainings =
+                await _userOtherTrainingsService.GetForKorisnikAsync(
+                    lokalniUser.ID,
+                    null
+                );
+
+            // =====================================================
+            // IDENTITY USER ID ZA PARTIALE
+            // =====================================================
+            // Potreban za administrativne akcije:
+            // - Ručna dodjela testa
+            // - Historija polaganja
+            // =====================================================
+
+            ViewData["MatrixUserId"] = lokalniUser.USER_ID;
 
             return View(model);
         }
 
+        // ============================================================
+        // SINHRONIZACIJA JEDNOG EKSTERNOG KORISNIKA
+        // ============================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -303,6 +371,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // ============================================================
+        // RESET PASSWORD
+        // ============================================================
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(int id)
@@ -320,6 +392,7 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             }
 
             var user = await _userManager.FindByIdAsync(lokalniUser.USER_ID);
+
             if (user == null)
             {
                 TempData["ImportMessage"] = "Identity korisnik nije pronađen.";
@@ -339,6 +412,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             TempData["ImportMessage"] = $"Password je resetovan za korisnika {user.UserName}.";
             return RedirectToAction(nameof(Details), new { id });
         }
+
+        // ============================================================
+        // PROMJENA ROLE
+        // ============================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -360,6 +437,7 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             }
 
             var user = await _userManager.FindByIdAsync(lokalniUser.USER_ID);
+
             if (user == null)
             {
                 TempData["ImportMessage"] = "Identity korisnik nije pronađen.";
@@ -404,6 +482,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // ============================================================
+        // AKTIVACIJA / DEAKTIVACIJA
+        // ============================================================
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleActive(int id)
@@ -425,6 +507,7 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 {
                     TempData["ImportMessage"] =
                         "Korisnik nema povezan Identity račun.";
+
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -435,6 +518,7 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 {
                     TempData["ImportMessage"] =
                         "Povezani Identity korisnik nije pronađen.";
+
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -549,6 +633,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             }
         }
 
+        // ============================================================
+        // PROMJENA KOMPANIJE
+        // ============================================================
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateCompany(int id, int? kompanijaId)
@@ -586,6 +674,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             TempData["ImportMessage"] = "Kompanija je uspješno ažurirana.";
             return RedirectToAction(nameof(Details), new { id });
         }
+
+        // ============================================================
+        // AŽURIRANJE EMAIL ADRESE
+        // ============================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -654,6 +746,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
 
             return RedirectToAction(nameof(Details), new { id });
         }
+
+        // ============================================================
+        // NORMALIZACIJA NAZIVA KOMPANIJE
+        // ============================================================
 
         private static string NormalizeCompanyName(string input)
         {
