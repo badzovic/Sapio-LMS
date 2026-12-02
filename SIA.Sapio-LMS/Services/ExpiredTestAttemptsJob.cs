@@ -8,13 +8,16 @@ namespace SIA.Sapio_LMS.Services
     {
         private readonly ApplicationDbContext _dbContext;
         private readonly ILogger<ExpiredTestAttemptsJob> _logger;
+        private readonly AssignmentStatusService _assignmentStatusService;
 
         public ExpiredTestAttemptsJob(
             ApplicationDbContext dbContext,
-            ILogger<ExpiredTestAttemptsJob> logger)
+            ILogger<ExpiredTestAttemptsJob> logger,
+            AssignmentStatusService assignmentStatusService)
         {
             _dbContext = dbContext;
             _logger = logger;
+            _assignmentStatusService = assignmentStatusService;
         }
 
         public async Task RunAsync()
@@ -451,6 +454,12 @@ namespace SIA.Sapio_LMS.Services
                     // ========================================
                     // 18. SNIMANJE I POTVRDA TRANSAKCIJE
                     // ========================================
+
+                    await _dbContext.SaveChangesAsync();
+
+                    // Status dodjele u istoj transakciji.
+                    await _assignmentStatusService
+                        .OsvjeziStatusAsync(polaganje.DODIJELJENI_TEST_ID);
 
                     await _dbContext.SaveChangesAsync();
 

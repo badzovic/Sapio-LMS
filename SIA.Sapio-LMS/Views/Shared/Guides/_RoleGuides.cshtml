@@ -1,0 +1,426 @@
+@*
+    Uputstva za korištenje sistema po ulogama.
+    Otvaraju se klikom na naziv uloge u sidebaru
+    (Admin / Instruktor / Student).
+*@
+
+<style>
+    /* Naslov uloge u sidebaru: istaknuta "traka" u boji uloge */
+    .role-heading {
+        margin: 0 .75rem .25rem;
+    }
+
+    .role-guide-trigger {
+        --role-color: #5e72e4;
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        width: 100%;
+        padding: .5rem .65rem .5rem .75rem;
+        margin: 0;
+        border: 0;
+        border-left: 4px solid var(--role-color);
+        border-radius: .5rem;
+        background: color-mix(in srgb, var(--role-color) 10%, transparent);
+        color: var(--role-color);
+        font-size: .8rem;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        text-align: left;
+        cursor: pointer;
+        transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+    }
+
+    .role-guide-trigger.role-admin { --role-color: #5e72e4; }
+    .role-guide-trigger.role-instruktor { --role-color: #fb6340; }
+    .role-guide-trigger.role-student { --role-color: #2dce89; }
+
+    .role-guide-trigger:hover,
+    .role-guide-trigger:focus-visible {
+        background: color-mix(in srgb, var(--role-color) 18%, transparent);
+        box-shadow: 0 2px 8px color-mix(in srgb, var(--role-color) 25%, transparent);
+        transform: translateX(2px);
+        outline: none;
+    }
+
+    .role-guide-trigger .role-name {
+        flex: 1;
+    }
+
+    /* Mala oznaka "Uputstvo" desno, da se vidi da je klikabilno */
+    .role-guide-trigger .role-help {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        padding: .1rem .45rem;
+        border-radius: 999px;
+        background: var(--role-color);
+        color: #fff;
+        font-size: .62rem;
+        font-weight: 700;
+        letter-spacing: .02em;
+        text-transform: none;
+    }
+
+    .role-guide-trigger svg {
+        flex-shrink: 0;
+        width: 12px;
+        height: 12px;
+    }
+
+    .role-guide .modal-header {
+        border-bottom: 0;
+        padding-bottom: 0;
+    }
+
+    .role-guide .modal-title {
+        font-weight: 700;
+    }
+
+    .role-guide .guide-intro {
+        color: #67748e;
+        margin-bottom: 1.25rem;
+    }
+
+    .role-guide .guide-section {
+        border: 1px solid #e9ecef;
+        border-radius: .75rem;
+        padding: 1rem 1.25rem;
+        margin-bottom: 1rem;
+    }
+
+    .role-guide .guide-section h6 {
+        font-weight: 700;
+        margin-bottom: .5rem;
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+    }
+
+    .role-guide .guide-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.6rem;
+        height: 1.6rem;
+        border-radius: 50%;
+        background: #5e72e4;
+        color: #fff;
+        font-size: .8rem;
+        flex-shrink: 0;
+    }
+
+    .role-guide .guide-section p,
+    .role-guide .guide-section li {
+        font-size: .9rem;
+        color: #344767;
+    }
+
+    .role-guide .guide-section ul,
+    .role-guide .guide-section ol {
+        padding-left: 1.2rem;
+        margin-bottom: 0;
+    }
+
+    .role-guide .guide-tip {
+        background: #f0f3ff;
+        border-left: 4px solid #5e72e4;
+        border-radius: .5rem;
+        padding: .75rem 1rem;
+        font-size: .875rem;
+        color: #344767;
+        margin-bottom: 1rem;
+    }
+
+    .role-guide .guide-warn {
+        background: #fff8e6;
+        border-left: 4px solid #fb8c00;
+    }
+
+    .role-guide .guide-badge {
+        display: inline-block;
+        padding: .1rem .5rem;
+        border-radius: .4rem;
+        font-size: .78rem;
+        font-weight: 600;
+        background: #e9ecef;
+        color: #344767;
+        white-space: nowrap;
+    }
+</style>
+
+@* ============================================================
+   STUDENT
+   ============================================================ *@
+@if (User.IsInRole("Student"))
+{
+    <div class="modal fade role-guide" id="guideStudent" tabindex="-1" aria-labelledby="guideStudentTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="guideStudentTitle">Uputstvo za studenta</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Zatvori">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="guide-intro">
+                        U sistemu vidite obuke koje morate imati, učite iz materijala i polažete testove
+                        koji su vam dodijeljeni.
+                    </p>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">1</span> Moji predmeti: koje obuke trebam imati?</h6>
+                        <p>Ovdje je spisak svih obuka koje su obavezne za vas, podijeljen u tri dijela:</p>
+                        <ul>
+                            <li><strong>Matrica polaganja</strong>: obuke vezane za vaše radno mjesto.</li>
+                            <li><strong>Dodatne obuke</strong>: obuke koje vam je dodijelio administrator.</li>
+                            <li><strong>Ostala polaganja</strong>: ostali testovi koje ste polagali.</li>
+                        </ul>
+                        <p class="mt-2 mb-0">
+                            Za svaku obuku vidite da li je <span class="guide-badge">važeća</span>,
+                            <span class="guide-badge">uskoro ističe</span> ili je <span class="guide-badge">istekla</span>,
+                            te do kada važi.
+                        </p>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">2</span> Materijali za učenje</h6>
+                        <p class="mb-0">
+                            Otvorite predmet i kliknite na <strong>Materijali predmeta</strong>. Tu se nalaze dokumenti,
+                            prezentacije i linkovi koje je pripremio instruktor. Pregledajte ih prije polaganja testa.
+                            Kod svakog predmeta možete otvoriti i <strong>Historiju</strong>, odnosno sve svoje ranije pokušaje.
+                        </p>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">3</span> Moji testovi</h6>
+                        <p>Ovdje su testovi koji su vam dodijeljeni, s rokom za polaganje, trajanjem i brojem pokušaja.</p>
+                        <ul>
+                            <li><span class="guide-badge">Dostupno</span>: test možete polagati.</li>
+                            <li><span class="guide-badge">U toku</span>: započeli ste test, kliknite <strong>Nastavi polaganje</strong>.</li>
+                            <li><span class="guide-badge">Na ocjenjivanju</span>: instruktor još ocjenjuje vaše odgovore.</li>
+                            <li><span class="guide-badge">Položen</span>: test je uspješno završen.</li>
+                            <li><span class="guide-badge">Rok istekao</span> / <span class="guide-badge">Nema pokušaja</span>: test se više ne može polagati.</li>
+                        </ul>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">4</span> Kako polagati test</h6>
+                        <ol>
+                            <li>Kliknite <strong>Polaži test</strong>. Od tog trenutka počinje odbrojavanje vremena.</li>
+                            <li>Odgovarajte na pitanja. Odgovori se <strong>snimaju automatski</strong>.</li>
+                            <li>Ako slučajno zatvorite preglednik, vratite se na <strong>Moji testovi</strong> i kliknite
+                                <strong>Nastavi polaganje</strong>. Vrijeme za to vrijeme i dalje teče.</li>
+                            <li>Na kraju kliknite <strong>Završi test</strong>.</li>
+                            <li>Ako vrijeme istekne, test se <strong>automatski predaje</strong> sa odgovorima koje ste dali.</li>
+                        </ol>
+                        <p class="mt-2 mb-0">
+                            Rezultat vidite odmah. Ako test ima pitanja s opisnim odgovorom, rezultat je konačan tek kad
+                            ih instruktor ocijeni.
+                        </p>
+                    </div>
+
+                    <div class="guide-tip guide-warn">
+                        <strong>Važno:</strong> broj pokušaja je ograničen (najčešće samo jedan), a svaki test ima
+                        <strong>rok za polaganje</strong> (sticanje obuke: 1 mjesec, obnova obuke: 2 mjeseca).
+                        Nakon isteka roka test se zaključava. U tom slučaju se obratite administratoru.
+                    </div>
+
+                    <div class="guide-tip">
+                        <strong>Moj profil:</strong> klikom na svoje ime gore desno vidite svoje podatke i možete
+                        promijeniti lozinku.<br />
+                        <strong>Prijava:</strong> upišite prvo ime, pa prezime. Slova č, ć, š, ž i đ nije potrebno kucati.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-sapio btn-sapio-primary" data-bs-dismiss="modal">Razumijem</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ============================================================
+   INSTRUKTOR
+   ============================================================ *@
+@if (User.IsInRole("Instruktor"))
+{
+    <div class="modal fade role-guide" id="guideInstruktor" tabindex="-1" aria-labelledby="guideInstruktorTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="guideInstruktorTitle">Uputstvo za instruktora</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Zatvori">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="guide-intro">
+                        Kao instruktor pripremate sadržaj za svoje predmete: materijale za učenje, pitanja i testove,
+                        te ocjenjujete odgovore koji se ne ocjenjuju automatski.
+                    </p>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">1</span> Moji predmeti</h6>
+                        <p class="mb-0">
+                            Vidite samo predmete na kojima vas je administrator postavio za instruktora.
+                            Otvorite predmet i u dijelu <strong>Opcije predmeta</strong> birate šta želite raditi:
+                            <span class="guide-badge">Materijali</span>
+                            <span class="guide-badge">Baza pitanja</span>
+                            <span class="guide-badge">Testovi</span>
+                            <span class="guide-badge">Rezultati testova</span>
+                        </p>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">2</span> Materijali</h6>
+                        <ul>
+                            <li>Dodajte <strong>fajl</strong> (PDF, prezentacija, dokument, najviše 100 MB) ili <strong>link</strong> (npr. YouTube).</li>
+                            <li>Upišite naslov i kratak opis, da polaznik zna šta otvara.</li>
+                            <li>Materijal koji više ne treba <strong>deaktivirajte</strong>. Polaznici ga tada više ne vide.</li>
+                        </ul>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">3</span> Baza pitanja</h6>
+                        <ul>
+                            <li>Dodajte pitanja za predmet i za svako odaberite <strong>tip pitanja</strong> i <strong>težinu</strong>
+                                (lako, srednje, teško).</li>
+                            <li>Uz pitanje možete dodati i sliku.</li>
+                            <li>Testovi se slažu iz ove baze, zato je dobro imati više pitanja nego što test traži.</li>
+                        </ul>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">4</span> Testovi</h6>
+                        <ol>
+                            <li>Kliknite <strong>Novi test</strong>.</li>
+                            <li>Odaberite <strong>klasu testa</strong>: <span class="guide-badge">Sticanje</span> (prvo polaganje ili istekla obuka)
+                                ili <span class="guide-badge">Obnova</span> (obuka uskoro ističe).</li>
+                            <li>Podesite period važenja (od-do), trajanje u minutama, broj pitanja po težini,
+                                minimalni procenat za prolaz i broj pokušaja.</li>
+                            <li>Po želji uključite nasumičan redoslijed pitanja i odgovora.</li>
+                            <li>Test može biti <span class="guide-badge">Draft</span>, <span class="guide-badge">Aktivan</span>
+                                ili <span class="guide-badge">Arhiviran</span>. Samo aktivan test, u svom periodu važenja,
+                                može biti dodijeljen polaznicima.</li>
+                        </ol>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">5</span> Rezultati testova</h6>
+                        <p class="mb-0">
+                            Pregledajte sve pokušaje na svojim testovima. Pitanja s opisnim odgovorom (esej) čekaju vašu ocjenu.
+                            Dok ih ne ocijenite, polaznik vidi status <span class="guide-badge">Na ocjenjivanju</span>,
+                            a rezultat nije konačan.
+                        </p>
+                    </div>
+
+                    <div class="guide-tip">
+                        <strong>Ko dodjeljuje testove?</strong> Testove polaznicima dodjeljuje sistem automatski
+                        (kad obuka ističe ili je istekla) ili administrator ručno. Instruktor ne dodjeljuje testove,
+                        nego se brine da za predmet postoji aktivan test odgovarajuće klase.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-sapio btn-sapio-primary" data-bs-dismiss="modal">Razumijem</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ============================================================
+   ADMIN
+   ============================================================ *@
+@if (User.IsInRole("Admin"))
+{
+    <div class="modal fade role-guide" id="guideAdmin" tabindex="-1" aria-labelledby="guideAdminTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="guideAdminTitle">Uputstvo za administratora</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Zatvori">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="guide-intro">
+                        Administrator upravlja korisnicima, predmetima i obukama, dodjeljuje testove i prati
+                        kome obuka ističe.
+                    </p>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">1</span> Korisnici</h6>
+                        <ul>
+                            <li><strong>Users</strong>: svi korisnici sistema. Ovdje se importuju interni korisnici,
+                                odobravaju novi korisnici, dodjeljuju uloge (Admin, Instruktor, Student),
+                                resetuje lozinka i deaktiviraju korisnici koji više nisu aktivni.</li>
+                            <li>Klikom na korisnika otvarate njegov <strong>profil</strong> sa svim matricama obuka
+                                i historijom polaganja.</li>
+                            <li><strong>Audit korisnika</strong>: promjene koje su stigle sinhronizacijom (promjena tipa,
+                                deaktivacija). Pregledajte ih i označite kao pregledane.</li>
+                            <li><strong>Companies</strong>: kompanije kojima pripadaju vanjski korisnici.</li>
+                        </ul>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">2</span> Predmeti</h6>
+                        <ul>
+                            <li>Predmeti se importuju iz V3. Na detaljima predmeta postavljate <strong>instruktore</strong>
+                                i mijenjate status predmeta.</li>
+                            <li>Za predmet je važno da ima podešeno <strong>trajanje obuke</strong>, jer se iz njega računa
+                                kada obuka ističe.</li>
+                            <li>Odavde možete ručno pokrenuti <strong>automatsku dodjelu testova</strong> za jedan predmet.</li>
+                        </ul>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">3</span> Matrice obuka (na profilu korisnika)</h6>
+                        <ul>
+                            <li><span class="guide-badge">V3 matrica</span>: obuke prema radnom mjestu, datum važenja dolazi iz V3.
+                                Kad polaznik položi test u LMS-u, novi datum važenja treba upisati u V3.</li>
+                            <li><span class="guide-badge">Custom matrica</span>: dodatne obuke koje vi dodijelite korisniku
+                                (meni <strong>Custom matrica obuka</strong>). Kad uklonite predmet, gase se i njegovi aktivni testovi.</li>
+                            <li><span class="guide-badge">Ostala polaganja</span>: predmeti koji nisu ni u jednoj matrici,
+                                a korisnik je za njih dobio test.</li>
+                        </ul>
+                        <p class="mt-2 mb-0">
+                            U svakoj matrici dugme za dodjelu testa se pojavi samo kad je dodjela potrebna i dozvoljena.
+                            Ako nije, pored predmeta piše razlog.
+                        </p>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">4</span> Dodjela testova</h6>
+                        <ul>
+                            <li><strong>Automatski</strong>: svaki dan u 06:30 sistem dodjeljuje test svima kojima obuka
+                                ističe za 60 dana ili manje (<span class="guide-badge">Obnova</span>) ili je nemaju ili im je
+                                istekla (<span class="guide-badge">Sticanje</span>).</li>
+                            <li><strong>Testiranja</strong>: ručna dodjela jednog testa većem broju korisnika odjednom.</li>
+                            <li><strong>Iz profila korisnika</strong>: dodjela testa za konkretan predmet iz njegove matrice.</li>
+                            <li>Rok za polaganje je uvijek <strong>1 mjesec za sticanje</strong> i <strong>2 mjeseca za obnovu</strong>.</li>
+                            <li>Korisnik ne može imati dva aktivna testa za isti predmet.</li>
+                        </ul>
+                    </div>
+
+                    <div class="guide-section">
+                        <h6><span class="guide-num">5</span> Praćenje</h6>
+                        <ul>
+                            <li><strong>Evidencija dodijeljenih testova</strong>: sve dodjele i njihov status. Dugme
+                                <strong>Vidi sporne</strong> prikazuje korisnike kojima je istekao rok ili su potrošili pokušaje,
+                                a nisu položili. Njima novi test dodjeljujete ručno.</li>
+                            <li><strong>Kome ističe obuka?</strong>: pregled obuka koje uskoro ističu ili su istekle.</li>
+                            <li><strong>Auto dodjela logovi</strong>: šta je automatska dodjela uradila, kome je dodijelila test
+                                i gdje nije pronašla aktivan test.</li>
+                        </ul>
+                    </div>
+
+                    <div class="guide-tip guide-warn">
+                        <strong>Česta situacija:</strong> u logu automatske dodjele piše "Nema validnog testa".
+                        To znači da za predmet ne postoji aktivan test tražene klase (sticanje ili obnova) u periodu važenja.
+                        Javite instruktoru predmeta da ga napravi ili aktivira.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-sapio btn-sapio-primary" data-bs-dismiss="modal">Razumijem</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

@@ -1,0 +1,215 @@
+@using SIA.Sapio_LMS.Models
+@using SIA.Sapio_LMS.Models.Shared
+@model UserProfileVM
+
+@{
+    ViewData["Title"] = "Moj profil";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    .profile-avatar {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: #fff;
+        background: linear-gradient(310deg, #5e72e4 0%, #825ee4 100%);
+        flex-shrink: 0;
+    }
+
+    .profile-info-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: .65rem 0;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    .profile-info-row:last-child {
+        border-bottom: none;
+    }
+
+    .profile-info-label {
+        color: #8392ab;
+        font-size: .875rem;
+    }
+
+    .profile-info-value {
+        font-weight: 600;
+        text-align: right;
+        word-break: break-word;
+    }
+</style>
+
+<div class="container-fluid">
+
+    <partial name="~/Views/Shared/PagePartials/_PageHeader.cshtml"
+             model='new PageHeaderVM
+             {
+                 Title = "Moj profil",
+                 Subtitle = "Pregled ličnih podataka i promjena lozinke"
+             }' />
+
+    <div class="row">
+
+        <!-- OSNOVNI PODACI -->
+        <div class="col-lg-6 mb-4">
+            <div class="card-custom h-100">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <div class="profile-avatar">
+                        @{
+                            var inicijali = string.Concat(
+                                (Model.ImePrezime ?? "")
+                                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                                    .Take(2)
+                                    .Select(x => char.ToUpper(x[0])));
+                        }
+                        @inicijali
+                    </div>
+                    <div>
+                        <h4 class="mb-1">@Model.ImePrezime</h4>
+                        <div class="text-muted">@Model.Email</div>
+                    </div>
+                </div>
+
+                <h5 class="mb-2">Osnovni podaci</h5>
+
+                <div class="profile-info-row">
+                    <span class="profile-info-label">Ime i prezime</span>
+                    <span class="profile-info-value">@Model.ImePrezime</span>
+                </div>
+
+                <div class="profile-info-row">
+                    <span class="profile-info-label">Email</span>
+                    <span class="profile-info-value">@(Model.Email ?? "-")</span>
+                </div>
+
+                <div class="profile-info-row">
+                    <span class="profile-info-label">Korisničko ime</span>
+                    <span class="profile-info-value">@(Model.KorisnickoIme ?? "-")</span>
+                </div>
+
+                <div class="profile-info-row">
+                    <span class="profile-info-label">Kompanija</span>
+                    <span class="profile-info-value">@(string.IsNullOrWhiteSpace(Model.Kompanija) ? "-" : Model.Kompanija)</span>
+                </div>
+
+                <div class="profile-info-row">
+                    <span class="profile-info-label">Tip korisnika</span>
+                    <span class="profile-info-value">@(string.IsNullOrWhiteSpace(Model.TipKorisnika) ? "-" : Model.TipKorisnika)</span>
+                </div>
+
+                <div class="profile-info-row">
+                    <span class="profile-info-label">Uloge</span>
+                    <span class="profile-info-value">
+                        @if (Model.Uloge.Any())
+                        {
+                            @foreach (var uloga in Model.Uloge)
+                            {
+                                <span class="badge bg-primary ms-1">@uloga</span>
+                            }
+                        }
+                        else
+                        {
+                            <span>-</span>
+                        }
+                    </span>
+                </div>
+
+                <p class="text-muted text-sm mt-3 mb-0">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Ako su neki podaci netačni, obratite se administratoru sistema.
+                </p>
+            </div>
+        </div>
+
+        <!-- PROMJENA LOZINKE -->
+        <div class="col-lg-6 mb-4">
+            <div class="card-custom h-100">
+                <h5 class="mb-3">
+                    <i class="fas fa-key me-2"></i>Promjena lozinke
+                </h5>
+
+                <form asp-controller="Profile"
+                      asp-action="ChangePassword"
+                      method="post"
+                      id="changePasswordForm"
+                      autocomplete="off">
+
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label" for="trenutnaLozinka">Trenutna lozinka</label>
+                        <div>
+                            <input type="password"
+                                   id="trenutnaLozinka"
+                                   name="PromjenaLozinke.TrenutnaLozinka"
+                                   class="form-control"
+                                   autocomplete="current-password"
+                                   required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="novaLozinka">Nova lozinka</label>
+                        <div>
+                            <input type="password"
+                                   id="novaLozinka"
+                                   name="PromjenaLozinke.NovaLozinka"
+                                   class="form-control"
+                                   autocomplete="new-password"
+                                   required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="potvrdaLozinke">Potvrdi novu lozinku</label>
+                        <div>
+                            <input type="password"
+                                   id="potvrdaLozinke"
+                                   name="PromjenaLozinke.PotvrdaLozinke"
+                                   class="form-control"
+                                   autocomplete="new-password"
+                                   required />
+                        </div>
+                    </div>
+
+                    <div class="form-text mb-3">
+                        Lozinka mora imati najmanje 6 znakova, veliko i malo slovo,
+                        broj i specijalni znak (npr. ! ? #).
+                    </div>
+
+                    <button type="submit" class="btn-sapio btn-sapio-primary">
+                        <i class="fas fa-save"></i> Sačuvaj novu lozinku
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('changePasswordForm').addEventListener('submit', function (e) {
+            const nova = document.getElementById('novaLozinka').value;
+            const potvrda = document.getElementById('potvrdaLozinke').value;
+
+            if (nova !== potvrda) {
+                e.preventDefault();
+
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Greška',
+                    text: 'Nova lozinka i potvrda lozinke se ne poklapaju.',
+                    confirmButtonText: 'OK',
+                    confirmButtonColor: '#f5365c'
+                });
+            }
+        });
+    </script>
+}

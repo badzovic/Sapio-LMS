@@ -9,6 +9,12 @@ namespace SIA.Sapio_LMS.Areas.Instructor.Controllers
     [Area("Instructor")]
     public class SubjectMaterialsController : BaseInstructorController
     {
+        // Maksimalna veličina jednog fajla materijala (100 MB).
+        public const long MaxFileSizeBytes = 100L * 1024 * 1024;
+
+        // Limit cijelog zahtjeva: fajl + ostala polja forme + multipart overhead.
+        private const long MaxRequestSizeBytes = 105L * 1024 * 1024;
+
         private readonly ApplicationDbContext _dbContext;
         private readonly IWebHostEnvironment _environment;
 
@@ -63,6 +69,8 @@ namespace SIA.Sapio_LMS.Areas.Instructor.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(MaxRequestSizeBytes)]
+        [RequestFormLimits(MultipartBodyLengthLimit = MaxRequestSizeBytes)]
         public async Task<IActionResult> Upload(
             int predmetId,
             string naslov,
@@ -105,6 +113,13 @@ namespace SIA.Sapio_LMS.Areas.Instructor.Controllers
                 if (file == null || file.Length == 0)
                 {
                     TempData["ImportMessage"] = "Odaberite fajl.";
+                    return RedirectToAction(nameof(Index), new { predmetId });
+                }
+
+                if (file.Length > MaxFileSizeBytes)
+                {
+                    TempData["ImportErrors"] =
+                        $"Fajl je prevelik. Maksimalna dozvoljena veličina je {MaxFileSizeBytes / (1024 * 1024)} MB.";
                     return RedirectToAction(nameof(Index), new { predmetId });
                 }
 

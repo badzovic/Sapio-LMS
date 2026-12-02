@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
+using SIA.Sapio_LMS.Helpers;
 using SIA.Sapio_LMS.Services;
 using System.Data;
 using System.Security.Claims;
@@ -285,40 +286,13 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             // 11. ODREĐIVANJE ROKA ZA POLAGANJE
             // ========================================================
             //
-            // OBNOVA:
-            //   Do kraja dana važenja obuke iz V3.
-            //
-            // STICANJE:
-            //   Jedan mjesec od datuma dodjele.
-            //
-            // Ovo je ručna V3 dodjela, ne opća ručna dodjela.
+            // STICANJE: 1 mjesec od dodjele
+            // OBNOVA:   2 mjeseca od dodjele
+            // (RokPolaganjaHelper)
             // ========================================================
 
-            DateTime? rokZaPolaganje = null;
-
-            if (klasaSifra == "OBNOVA" &&
-                predmetMatrice.V3DatumVaziDo.HasValue)
-            {
-                // Do 23:59:59 na datum isteka obuke
-                rokZaPolaganje = predmetMatrice
-                    .V3DatumVaziDo.Value.Date
-                    .AddDays(1)
-                    .AddSeconds(-1);
-            }
-            else if (klasaSifra == "STICANJE")
-            {
-                rokZaPolaganje = now.AddMonths(1);
-            }
-
-            if (!rokZaPolaganje.HasValue ||
-                rokZaPolaganje.Value <= now)
-            {
-                TempData["ErrorMessage"] =
-                    "Nije moguće odrediti validan rok " +
-                    "za polaganje ovog testa.";
-
-                return Nazad();
-            }
+            DateTime? rokZaPolaganje =
+                RokPolaganjaHelper.IzracunajRok(klasaSifra, now);
 
             // ========================================================
             // 12. DEAKTIVACIJA PRETHODNIH ISTEKLIH DODJELA

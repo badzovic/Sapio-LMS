@@ -254,6 +254,10 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxQcml2YWN5LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
+[D:/GitHub/Sapio-LMS/SIA.Sapio-LMS/Views/Profile/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUHJvZmlsZVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [D:/GitHub/Sapio-LMS/SIA.Sapio-LMS/Views/Registration/LinkInvalid.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUmVnaXN0cmF0aW9uXExpbmtJbnZhbGlkLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
@@ -268,6 +272,10 @@ build_metadata.AdditionalFiles.CssScope =
 
 [D:/GitHub/Sapio-LMS/SIA.Sapio-LMS/Views/Shared/Error.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXEVycm9yLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/GitHub/Sapio-LMS/SIA.Sapio-LMS/Views/Shared/Guides/_RoleGuides.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXEd1aWRlc1xfUm9sZUd1aWRlcy5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [D:/GitHub/Sapio-LMS/SIA.Sapio-LMS/Views/Shared/MenuPartials/_AdminMenu.cshtml]

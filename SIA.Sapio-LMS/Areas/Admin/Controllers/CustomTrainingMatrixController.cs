@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
 using SIA.Sapio_LMS.Areas.Admin.Models;
+using SIA.Sapio_LMS.Helpers;
 using SIA.Sapio_LMS.Services;
 using System.Data;
 
@@ -15,11 +16,16 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
     {
         private readonly ApplicationDbContext _dbContext;
         private readonly UserCustomTrainingMatrixService _customMatrixService;
+        private readonly V3MatrixApiService _v3MatrixApiService;
 
-        public CustomTrainingMatrixController(ApplicationDbContext dbContext, UserCustomTrainingMatrixService customMatrixService)
+        public CustomTrainingMatrixController(
+            ApplicationDbContext dbContext,
+            UserCustomTrainingMatrixService customMatrixService,
+            V3MatrixApiService v3MatrixApiService)
         {
             _dbContext = dbContext;
             _customMatrixService = customMatrixService;
+            _v3MatrixApiService = v3MatrixApiService;
         }
 
 
@@ -421,15 +427,88 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                     new { korisnikId });
             }
 
+            var now = DateTime.Now;
+
             // Deaktiviramo obavezu bez brisanja zapisa
             veza.AKTIVNO = "N";
-            veza.DATUM_DEAKTIVACIJE = DateTime.Now;
+            veza.DATUM_DEAKTIVACIJE = now;
             veza.DEAKTIVIRAO_USER_ID = CurrentUserId;
+
+            // ------------------------------------------------------------
+            // Deaktivacija aktivnih dodjela testova za ovaj predmet
+            // ------------------------------------------------------------
+            //
+            // Korisnik više nema obavezu za ovaj predmet, pa nema
+            // potrebe da polaže test. Izuzetak je kada predmet i dalje
+            // pripada njegovoj V3 matrici ili aktivnoj Ostaloj matrici:
+            // tada obaveza postoji, pa dodjele ne diramo.
+            //
+            // Isto pravilo kao kod uklanjanja iz Ostale matrice:
+            // - dodjela bez pokušaja  -> STATUS = PONISTENO
+            // - dodjela s pokušajima  -> samo AKTIVNO = N
+            // ------------------------------------------------------------
+
+            var (obavezaPostoji, napomena) =
+                await PredmetOstajeObavezaAsync(korisnikId, veza.PREDMET_ID);
+
+            int brojPonistenih = 0;
+            int brojDeaktiviranih = 0;
+
+            if (!obavezaPostoji)
+            {
+                var aktivneDodjele = await _dbContext.DODIJELJENI_TESTOVI
+                    .Where(x =>
+                        x.KORISNIK_ID == korisnikId &&
+                        x.AKTIVNO == "Y" &&
+                        x.TEST.PREDMET_ID == veza.PREDMET_ID)
+                    .ToListAsync();
+
+                var dodjelaIds = aktivneDodjele.Select(x => x.ID).ToList();
+
+                var dodjeleSaPokusajima = await _dbContext.POLAGANJE_TESTA
+                    .AsNoTracking()
+                    .Where(x =>
+                        x.DODIJELJENI_TEST_ID.HasValue &&
+                        dodjelaIds.Contains(x.DODIJELJENI_TEST_ID.Value) &&
+                        x.STATUS != "CANCELLED")
+                    .Select(x => x.DODIJELJENI_TEST_ID!.Value)
+                    .Distinct()
+                    .ToListAsync();
+
+                foreach (var dodjela in aktivneDodjele)
+                {
+                    dodjela.AKTIVNO = "N";
+                    dodjela.DATUM_IZMJENE = now;
+
+                    if (!dodjeleSaPokusajima.Contains(dodjela.ID))
+                    {
+                        dodjela.STATUS = "PONISTENO";
+                        brojPonistenih++;
+                    }
+                    else
+                    {
+                        brojDeaktiviranih++;
+                    }
+                }
+            }
 
             await _dbContext.SaveChangesAsync();
 
-            TempData["ImportMessage"] =
+            var poruka =
                 "Predmet je uspješno deaktiviran u Custom matrici korisnika.";
+
+            if (brojPonistenih + brojDeaktiviranih > 0)
+            {
+                poruka +=
+                    $" Deaktivirano dodjela testa: {brojPonistenih + brojDeaktiviranih}.";
+            }
+
+            if (!string.IsNullOrWhiteSpace(napomena))
+            {
+                poruka += " " + napomena;
+            }
+
+            TempData["ImportMessage"] = poruka;
 
             return RedirectToAction(
                 nameof(Index),
@@ -437,6 +516,83 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
         }
 
 
+
+        // Provjerava da li predmet i nakon uklanjanja iz Custom
+        // matrice ostaje obaveza korisnika (V3 ili Ostala matrica).
+        // Ako V3 provjera ne uspije, iz opreza vraćamo "obaveza
+        // postoji" da ne bismo pogrešno ugasili dodjelu.
+        private async Task<(bool obavezaPostoji, string? napomena)>
+            PredmetOstajeObavezaAsync(int korisnikId, int predmetId)
+        {
+            var uOstaloj = await _dbContext.OSTALE_OBUKE_MATRICA
+                .AsNoTracking()
+                .AnyAsync(x =>
+                    x.KORISNIK_ID == korisnikId &&
+                    x.PREDMET_ID == predmetId &&
+                    x.AKTIVNO == "Y");
+
+            if (uOstaloj)
+            {
+                return (true,
+                    "Dodjele testa nisu deaktivirane jer predmet " +
+                    "pripada Ostaloj matrici korisnika.");
+            }
+
+            var podaci = await (
+                from k in _dbContext.KORISNICI
+                from p in _dbContext.PREDMETI
+                where k.ID == korisnikId && p.ID == predmetId
+                select new
+                {
+                    k.TIP_KORISNIKA_ID,
+                    k.ACCESS_KEY,
+                    p.V3_ID_OBUKE
+                })
+                .AsNoTracking()
+                .FirstOrDefaultAsync();
+
+            if (podaci == null ||
+                podaci.TIP_KORISNIKA_ID != 1 ||
+                !podaci.V3_ID_OBUKE.HasValue)
+            {
+                return (false, null);
+            }
+
+            if (!podaci.ACCESS_KEY.HasValue || podaci.ACCESS_KEY.Value <= 0)
+            {
+                return (true,
+                    "Dodjele testa nisu deaktivirane jer nije moguće " +
+                    "provjeriti V3 matricu korisnika (nedostaje ACCESS_KEY).");
+            }
+
+            try
+            {
+                var v3Matrix = await _v3MatrixApiService
+                    .GetMatrixByRadnikAsync(podaci.ACCESS_KEY.Value);
+
+                if (v3Matrix?.ProgramIds == null)
+                {
+                    return (true,
+                        "Dodjele testa nisu deaktivirane jer V3 matrica " +
+                        "nije dostupna. Provjerite ručno.");
+                }
+
+                if (v3Matrix.ProgramIds.Contains(podaci.V3_ID_OBUKE.Value))
+                {
+                    return (true,
+                        "Dodjele testa nisu deaktivirane jer predmet " +
+                        "pripada V3 matrici korisnika.");
+                }
+
+                return (false, null);
+            }
+            catch
+            {
+                return (true,
+                    "Dodjele testa nisu deaktivirane jer V3 matrica " +
+                    "nije dostupna. Provjerite ručno.");
+            }
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -744,31 +900,13 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
             // ============================================================
             // 11. ROK ZA POLAGANJE
             // ============================================================
-            // OBNOVA   - do kraja datuma važenja Custom obuke
-            // STICANJE - jedan mjesec od dodjele
+            // STICANJE - 1 mjesec od dodjele
+            // OBNOVA   - 2 mjeseca od dodjele
+            // (RokPolaganjaHelper)
             // ============================================================
 
-            DateTime? rokZaPolaganje = null;
-
-            if (klasaSifra == "OBNOVA" &&
-                predmetMatrice.DatumVaziDo.HasValue)
-            {
-                rokZaPolaganje = predmetMatrice.DatumVaziDo.Value.Date
-                    .AddDays(1)
-                    .AddSeconds(-1);
-            }
-            else if (klasaSifra == "STICANJE")
-            {
-                rokZaPolaganje = now.AddMonths(1);
-            }
-
-            if (!rokZaPolaganje.HasValue || rokZaPolaganje.Value <= now)
-            {
-                TempData["CustomMatrixErrorMessage"] =
-                    "Nije moguće odrediti validan rok za polaganje testa.";
-
-                return Nazad();
-            }
+            DateTime? rokZaPolaganje =
+                RokPolaganjaHelper.IzracunajRok(klasaSifra, now);
 
             // ============================================================
             // 12. DEAKTIVACIJA PRETHODNIH ISTEKLIH DODJELA

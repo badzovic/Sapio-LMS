@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Identity;
+using SIA.Sapio_LMS.Helpers;
 
 namespace SIA.Sapio_LMS.Areas.Identity.Pages.Account
 {
@@ -114,36 +115,74 @@ namespace SIA.Sapio_LMS.Areas.Identity.Pages.Account
 
                 if (parts.Count < 2)
                 {
-                    ModelState.AddModelError(string.Empty, "Unesite ime i prezime ili email adresu.");
+                    ModelState.AddModelError(string.Empty, "Unesite ime i prezime (prvo ime, pa prezime) ili email adresu.");
                     return Page();
                 }
 
-                var ime = parts.First();
-                var prezime = parts.Last();
+                // Poređenje ne zavisi od velikih/malih slova
+                // ni od naših slova (č, ć, š, ž, đ): "Nikic" = "Nikić".
+                var unosPuni = NameNormalizer.Normalize(identifier);
+                var ime = NameNormalizer.Normalize(parts.First());
+                var prezime = NameNormalizer.Normalize(parts.Last());
 
-                var kandidati = await _dbContext.KORISNICI
+                var aktivniKorisnici = await _dbContext.KORISNICI
+                    .AsNoTracking()
                     .Where(x =>
                         x.AKTIVAN == "Y" &&
                         x.USER_ID != null &&
                         x.IME != null &&
-                        x.PREZIME != null &&
-                        x.IME.ToLower() == ime.ToLower() &&
-                        x.PREZIME.ToLower() == prezime.ToLower())
+                        x.PREZIME != null)
+                    .Select(x => new
+                    {
+                        x.USER_ID,
+                        x.IME,
+                        x.PREZIME,
+                        x.IME_OCA
+                    })
                     .ToListAsync();
+
+                // Redoslijed: prvo IME, pa PREZIME.
+                // Podržana su i dvostruka imena/prezimena
+                // (npr. "Ana Marija Kovač") preko punog poređenja.
+                bool Odgovara(string dbIme, string dbPrezime, string prvi, string zadnji, string puni)
+                {
+                    var normIme = NameNormalizer.Normalize(dbIme);
+                    var normPrezime = NameNormalizer.Normalize(dbPrezime);
+
+                    return (normIme == prvi && normPrezime == zadnji) ||
+                           $"{normIme} {normPrezime}" == puni;
+                }
+
+                var kandidati = aktivniKorisnici
+                    .Where(x => Odgovara(x.IME, x.PREZIME, ime, prezime, unosPuni))
+                    .ToList();
 
                 if (!string.IsNullOrWhiteSpace(Input.FatherName))
                 {
-                    var fatherName = Input.FatherName.Trim();
+                    var fatherName = NameNormalizer.Normalize(Input.FatherName);
 
                     kandidati = kandidati
                         .Where(x => !string.IsNullOrWhiteSpace(x.IME_OCA) &&
-                                    x.IME_OCA.ToLower() == fatherName.ToLower())
+                                    NameNormalizer.Normalize(x.IME_OCA) == fatherName)
                         .ToList();
                 }
 
                 if (kandidati.Count == 0)
                 {
-                    ModelState.AddModelError(string.Empty, "Korisnik nije pronađen.");
+                    // Provjera obrnutog redoslijeda (prezime pa ime),
+                    // da korisniku jasno kažemo šta je pogrešno.
+                    var obrnutiPuni = string.Join(" ",
+                        unosPuni.Split(' ').Reverse());
+
+                    var postojiObrnuto = aktivniKorisnici.Any(x =>
+                        Odgovara(x.IME, x.PREZIME, prezime, ime, obrnutiPuni));
+
+                    ModelState.AddModelError(
+                        string.Empty,
+                        postojiObrnuto
+                            ? "Upišite prvo ime, pa prezime (npr. Niko Nikić, a ne Nikić Niko)."
+                            : "Korisnik nije pronađen. Provjerite da ste upisali prvo ime, pa prezime.");
+
                     return Page();
                 }
 
@@ -267,7 +306,7 @@ namespace SIA.Sapio_LMS.Areas.Identity.Pages.Account
                 return RedirectToPage("./Lockout");
             }
 
-            ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+            ModelState.AddModelError(string.Empty, "Neispravna lozinka.");
             return Page();
         }
     }

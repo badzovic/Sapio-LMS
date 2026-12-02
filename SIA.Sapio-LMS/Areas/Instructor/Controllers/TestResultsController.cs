@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using SIA.Sapio_LMS.Services;
 using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
@@ -11,10 +12,14 @@ namespace SIA.Sapio_LMS.Areas.Instructor.Controllers
     public class TestResultsController : BaseInstructorController
     {
         private readonly ApplicationDbContext _dbContext;
+        private readonly AssignmentStatusService _assignmentStatusService;
 
-        public TestResultsController(ApplicationDbContext dbContext)
+        public TestResultsController(
+            ApplicationDbContext dbContext,
+            AssignmentStatusService assignmentStatusService)
         {
             _dbContext = dbContext;
+            _assignmentStatusService = assignmentStatusService;
         }
 
         public async Task<IActionResult> Index(int predmetId)
@@ -499,6 +504,12 @@ namespace SIA.Sapio_LMS.Areas.Instructor.Controllers
                 // Sva esejska pitanja su ocijenjena.
                 polaganje.STATUS = "SUBMITTED";
             }
+
+            await _dbContext.SaveChangesAsync();
+
+            // Status dodjele (POLOZEN / NIJE_POLOZEN / ...)
+            await _assignmentStatusService
+                .OsvjeziStatusAsync(polaganje.DODIJELJENI_TEST_ID);
 
             await _dbContext.SaveChangesAsync();
         }

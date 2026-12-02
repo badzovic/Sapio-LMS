@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using SIA.Sapio_LMS.Services;
 using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
@@ -10,10 +11,14 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
     public class TestsController : BaseStudentController
     {
         private readonly ApplicationDbContext _dbContext;
+        private readonly AssignmentStatusService _assignmentStatusService;
 
-        public TestsController(ApplicationDbContext dbContext)
+        public TestsController(
+            ApplicationDbContext dbContext,
+            AssignmentStatusService assignmentStatusService)
         {
             _dbContext = dbContext;
+            _assignmentStatusService = assignmentStatusService;
         }
 
 
@@ -204,6 +209,38 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            // ------------------------------------------------------------
+            // ZAŠTITA OD DVOSTRUKOG POKRETANJA
+            // ------------------------------------------------------------
+            //
+            // Dvostruki klik ili dva taba ne smiju napraviti dva
+            // pokušaja. Zaključavamo red dodjele (uslovni UPDATE)
+            // do kraja transakcije. Drugi zahtjev čeka, a zatim
+            // vidi već kreiran pokušaj i samo ga nastavlja.
+            //
+            // Ako ne dođemo do CommitAsync, transakcija se
+            // poništava i ništa nije promijenjeno.
+            // ------------------------------------------------------------
+
+            await using var transaction =
+                await _dbContext.Database.BeginTransactionAsync();
+
+            var zakljucano = await _dbContext.DODIJELJENI_TESTOVI
+                .Where(x =>
+                    x.ID == id &&
+                    x.KORISNIK_ID == korisnik.ID &&
+                    x.AKTIVNO == "Y")
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.DATUM_IZMJENE, now));
+
+            if (zakljucano != 1)
+            {
+                TempData["ErrorMessage"] =
+                    "Dodjela testa nije pronađena ili više nije aktivna.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
             // Parametar id predstavlja DODIJELJENI_TESTOVI.ID.
             // Pronalazimo samo aktivnu dodjelu trenutnog korisnika.
             var dodjela = await _dbContext.DODIJELJENI_TESTOVI
@@ -303,6 +340,8 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
                     );
                 }
 
+                await transaction.CommitAsync();
+
                 return RedirectToAction(
                     nameof(Take),
                     new { id = aktivnoPolaganje.ID });
@@ -368,6 +407,8 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
                 test.RANDOM_PITANJA,
                 test.RANDOM_ODGOVORI
             );
+
+            await transaction.CommitAsync();
 
             return RedirectToAction(
                 nameof(Take),
@@ -1184,6 +1225,13 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
 
             // Svi konačni odgovori i rezultat testa
             // snimaju se zajedno.
+
+            await _dbContext.SaveChangesAsync();
+
+            // Status dodjele (POLOZEN / NIJE_POLOZEN / ...)
+            // u istoj transakciji.
+            await _assignmentStatusService
+                .OsvjeziStatusAsync(polaganje.DODIJELJENI_TEST_ID);
 
             await _dbContext.SaveChangesAsync();
 

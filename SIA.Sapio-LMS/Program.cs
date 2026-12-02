@@ -45,6 +45,7 @@ builder.Services.AddScoped<UserCustomTrainingMatrixService>();
 builder.Services.AddScoped<UserOtherTrainingsService>();
 builder.Services.AddScoped<UserTrainingHistoryService>();
 builder.Services.AddScoped<ExpiredTestAttemptsJob>();
+builder.Services.AddScoped<AssignmentStatusService>();
 
 
 
@@ -142,5 +143,16 @@ RecurringJob.AddOrUpdate<ExpiredTestAttemptsJob>(
     job => job.RunAsync(),
     "*/15 * * * *"
 );
+
+// Statusi dodjela (ISTEKAO / NIJE_POLOZEN / POLOZEN) - svaki sat
+RecurringJob.AddOrUpdate<AssignmentStatusService>(
+    "lms-assignment-statuses",
+    job => job.RunAsync(),
+    "5 * * * *",
+    new RecurringJobOptions
+    {
+        TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+            "Central European Standard Time")
+    });
 
 app.Run();

@@ -301,10 +301,11 @@ D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\staticwebassets.build.json.
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\staticwebassets.development.json
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\staticwebassets.build.endpoints.json
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\swae.build.ex.cache
-D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\staticwebassets.upToDateCheck.txt
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\SIA.Sapi.2B1FF24D.Up2Date
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\SIA.Sapio-LMS.dll
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\refint\SIA.Sapio-LMS.dll
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\SIA.Sapio-LMS.pdb
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\SIA.Sapio-LMS.genruntimeconfig.cache
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\ref\SIA.Sapio-LMS.dll
+D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\bin\Release\net8.0\web.config
+D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\staticwebassets.upToDateCheck.txt

@@ -454,7 +454,11 @@ namespace SIA.Sapio_LMS.Services.InternalUsersSync
                         AccessFailedCount = 0,
 
                         PhoneNumber = null,
-                        LockoutEnd = null
+                        LockoutEnd = null,
+
+                        // Kreiran sa početnom lozinkom:
+                        // na prvoj prijavi mora je promijeniti.
+                        MustChangePassword = true
                     };
 
                     var createResult =

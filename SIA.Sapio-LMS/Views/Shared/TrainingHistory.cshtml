@@ -34,6 +34,26 @@
         return status ?? "Nepoznato";
     }
 
+    // Status DODJELE (DODIJELJENI_TESTOVI.STATUS)
+    string DodjelaStatusText(string? status) => status switch
+    {
+        "DODIJELJEN" => "Dodijeljen",
+        "POLOZEN" => "Položen",
+        "NIJE_POLOZEN" => "Nije položen",
+        "ISTEKAO" => "Rok istekao",
+        "PONISTENO" => "Poništeno",
+        _ => status ?? "Nepoznato"
+    };
+
+    string DodjelaStatusClass(string? status) => status switch
+    {
+        "DODIJELJEN" => "bg-primary",
+        "POLOZEN" => "bg-success",
+        "NIJE_POLOZEN" => "bg-danger",
+        "ISTEKAO" => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+
     string StatusClass(string? status, string? isPassed)
     {
         if (isPassed == "Y")
@@ -451,7 +471,9 @@
                         {
                             <span>
                                 <strong>Status dodjele:</strong>
-                                @dodjela.Status
+                                <span class="badge @DodjelaStatusClass(dodjela.Status)">
+                                    @DodjelaStatusText(dodjela.Status)
+                                </span>
                             </span>
                         }
 

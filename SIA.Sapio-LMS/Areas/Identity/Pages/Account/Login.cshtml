@@ -28,7 +28,14 @@
 
         <div class="mb-3">
             <label class="auth-label">Email ili ime i prezime</label>
-            <input asp-for="Input.LoginIdentifier" class="form-control auth-input" />
+            <input asp-for="Input.LoginIdentifier"
+                   class="form-control auth-input"
+                   placeholder="npr. Niko Nikic"
+                   autocomplete="username" />
+            <div class="text-xs text-muted mt-2" style="line-height:1.5;">
+                Upišite <strong>prvo ime, pa prezime</strong> (npr. <em>Niko Nikić</em>).<br />
+                Slova č, ć, š, ž i đ nije potrebno kucati: <em>Nikic</em> je isto što i <em>Nikić</em>.
+            </div>
         </div>
 
         @if (Model.Input != null && Model.Input.RequireFatherName)

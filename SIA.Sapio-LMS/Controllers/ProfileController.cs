@@ -1,7 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Identity;
+using SIA.Sapio_LMS.Models;
 using System.ComponentModel.DataAnnotations;
 
 namespace SIA.Sapio_LMS.Controllers
@@ -10,11 +13,129 @@ namespace SIA.Sapio_LMS.Controllers
     public class ProfileController : Controller
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private const string DefaultPassword = "Sarajevo2026!";
+        private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly ApplicationDbContext _dbContext;
 
-        public ProfileController(UserManager<ApplicationUser> userManager)
+        public ProfileController(
+            UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager,
+            ApplicationDbContext dbContext)
         {
             _userManager = userManager;
+            _signInManager = signInManager;
+            _dbContext = dbContext;
+        }
+
+        // ============================================================
+        // MOJ PROFIL
+        // ============================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Index()
+        {
+            var user = await _userManager.GetUserAsync(User);
+
+            if (user == null)
+                return NotFound();
+
+            var model = await BuildProfileAsync(user);
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(
+            [Bind(Prefix = "PromjenaLozinke")] ChangePasswordVM model)
+        {
+            var user = await _userManager.GetUserAsync(User);
+
+            if (user == null)
+                return NotFound();
+
+            string? greska = null;
+
+            if (!ModelState.IsValid)
+            {
+                greska = "Molimo popunite sva polja.";
+            }
+            else if (model.NovaLozinka != model.PotvrdaLozinke)
+            {
+                greska = "Nova lozinka i potvrda lozinke se ne poklapaju.";
+            }
+            else if (model.NovaLozinka == model.TrenutnaLozinka)
+            {
+                greska = "Nova lozinka mora biti različita od trenutne.";
+            }
+            else if (SIA.Sapio_LMS.Helpers.DefaultPassword.IsDefault(model.NovaLozinka))
+            {
+                greska = "Nova lozinka ne smije biti početna lozinka sistema.";
+            }
+
+            if (greska == null)
+            {
+                var result = await _userManager.ChangePasswordAsync(
+                    user,
+                    model.TrenutnaLozinka,
+                    model.NovaLozinka);
+
+                if (!result.Succeeded)
+                {
+                    greska = string.Join(" ",
+                        result.Errors.Select(e => e.Description));
+                }
+            }
+
+            if (greska != null)
+            {
+                TempData["ImportErrors"] = greska;
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (user.MustChangePassword)
+            {
+                user.MustChangePassword = false;
+                await _userManager.UpdateAsync(user);
+            }
+
+            // Promjena lozinke mijenja security stamp;
+            // osvježavamo prijavu da korisnik ostane prijavljen.
+            await _signInManager.RefreshSignInAsync(user);
+
+            TempData["ImportMessage"] = "Lozinka je uspješno promijenjena.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        private async Task<UserProfileVM> BuildProfileAsync(ApplicationUser user)
+        {
+            var lokalni = await _dbContext.KORISNICI
+                .AsNoTracking()
+                .Where(x => x.USER_ID == user.Id)
+                .Select(x => new
+                {
+                    Kompanija = x.Kompanija != null
+                        ? x.Kompanija.NAZIV
+                        : x.KOMPANIJA,
+                    TipKorisnika = _dbContext.TIPOVI_KORISNIKA
+                        .Where(t => t.ID == x.TIP_KORISNIKA_ID)
+                        .Select(t => t.Naziv)
+                        .FirstOrDefault()
+                })
+                .FirstOrDefaultAsync();
+
+            var uloge = await _userManager.GetRolesAsync(user);
+
+            return new UserProfileVM
+            {
+                ImePrezime = $"{user.FirstName} {user.LastName}".Trim(),
+                Email = user.Email,
+                KorisnickoIme = user.UserName,
+                Kompanija = lokalni?.Kompanija,
+                TipKorisnika = lokalni?.TipKorisnika,
+                Uloge = uloge.OrderBy(x => x).ToList(),
+                DatumKreiranja = user.CreatedAt.ToLocalTime()
+            };
         }
 
         public class ForceChangePasswordVM
@@ -48,12 +169,12 @@ namespace SIA.Sapio_LMS.Controllers
                 });
             }
 
-            if (model.NewPassword == DefaultPassword)
+            if (SIA.Sapio_LMS.Helpers.DefaultPassword.IsDefault(model.NewPassword))
             {
                 return Json(new
                 {
                     success = false,
-                    message = "Novi password ne smije biti Sarajevo2026!."
+                    message = "Novi password ne smije biti početna lozinka sistema."
                 });
             }
 

@@ -222,7 +222,7 @@
 
             <a href="/TestAssignments/Assign/@Model.TestId?mode=@mode&studentFilter=dueSoon"
                class="btn-sapio @(studentFilter == "dueSoon" ? "btn-sapio-primary" : "btn-sapio-secondary") btn-sm">
-                Za polaganje u 3 mjeseca
+                Za polaganje u 60 dana
             </a>
 
             <a href="/TestAssignments/Assign/@Model.TestId?mode=@mode&studentFilter=allMatrix"
@@ -410,10 +410,10 @@
                                         Isteklo
                                     </span>
                                 }
-                                else if (s.StatusObuke == "Ističe u 3 mjeseca")
+                                else if (s.StatusObuke == "Ističe u 60 dana")
                                 {
                                     <span class="badge bg-info">
-                                        Ističe u 3 mjeseca
+                                        Ističe u 60 dana
                                     </span>
                                 }
                                 else if (s.StatusObuke == "Važeće")

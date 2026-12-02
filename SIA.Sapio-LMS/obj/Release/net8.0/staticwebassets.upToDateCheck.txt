@@ -147,6 +147,7 @@ wwwroot\lms\js\argon-dashboard.min.js
 wwwroot\lms\js\core\bootstrap.bundle.min.js
 wwwroot\lms\js\core\bootstrap.min.js
 wwwroot\lms\js\core\popper.min.js
+wwwroot\lms\js\password-toggle.js
 wwwroot\lms\js\plugins\amcharts\animated.js
 wwwroot\lms\js\plugins\amcharts\core.js
 wwwroot\lms\js\plugins\amcharts\maps.js
@@ -386,6 +387,9 @@ wwwroot\uploads\subject-material-pdf-cache\10.pdf
 wwwroot\uploads\subject-material-pdf-cache\6.pdf
 wwwroot\uploads\subject-material-pdf-cache\8.pdf
 wwwroot\uploads\subject-materials\1\1eef5084-e815-48b1-b6a9-55d2686a8a11.png
+wwwroot\uploads\subject-materials\1\2b360656-3dfa-44c0-894c-f224717e61c4.pptx
+wwwroot\uploads\subject-materials\1\5250de30-d5b7-42dc-b092-6416d8c4aaa1.pptx
+wwwroot\uploads\subject-materials\1\714b89f5-da91-465a-8007-aaeb144afe1b.pdf
 wwwroot\uploads\subject-materials\1\75f910d6-7f83-4cf3-967b-73b9c28c7e9d.docx
 wwwroot\uploads\subject-materials\1\9f199c2c-ab1d-408a-bd39-08323e287afe.pptx
 wwwroot\uploads\subject-materials\83\c6407f05-f8c7-42f7-ae7d-8f1ffd56085e.docx

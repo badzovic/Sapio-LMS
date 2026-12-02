@@ -63,7 +63,9 @@
 
                 <div class="col-md-6 mb-3">
                     <label class="form-label">Fajl</label>
-                    <input type="file" name="file" class="form-control" />
+                    <input type="file" name="file" id="materialFile" class="form-control"
+                           data-max-bytes="@SIA.Sapio_LMS.Areas.Instructor.Controllers.SubjectMaterialsController.MaxFileSizeBytes" />
+                    <div class="form-text">Maksimalna veličina fajla: 100 MB.</div>
                 </div>
 
                 <div class="col-md-6 mb-3">
@@ -151,6 +153,26 @@
 @section Scripts {
     <script>
         $(document).ready(function () {
+            $('#materialFile').on('change', function () {
+                const maxBytes = Number(this.dataset.maxBytes);
+                const file = this.files && this.files[0];
+
+                if (file && file.size > maxBytes) {
+                    const fileSizeMb = (file.size / (1024 * 1024)).toFixed(1);
+                    const maxMb = Math.round(maxBytes / (1024 * 1024));
+
+                    this.value = '';
+
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Fajl je prevelik',
+                        text: `Odabrani fajl ima ${fileSizeMb} MB. Maksimalna dozvoljena veličina je ${maxMb} MB.`,
+                        confirmButtonText: 'OK',
+                        confirmButtonColor: '#f5365c'
+                    });
+                }
+            });
+
             $('#materialsTable').DataTable({
                 pageLength: 10,
                 lengthMenu: [10, 25, 50, 100],

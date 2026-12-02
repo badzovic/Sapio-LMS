@@ -379,7 +379,7 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(int id)
         {
-            const string newPassword = "Sarajevo2026!";
+            var newPassword = SIA.Sapio_LMS.Helpers.DefaultPassword.Value;
 
             var lokalniUser = await _dbContext.KORISNICI
                 .FirstOrDefaultAsync(x => x.ID == id && x.TIP_KORISNIKA_ID == 2);
@@ -398,6 +398,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 TempData["ImportMessage"] = "Identity korisnik nije pronađen.";
                 return RedirectToAction(nameof(Details), new { id });
             }
+
+            // Nakon reseta na početnu lozinku korisnik je MORA promijeniti
+            // pri sljedećoj prijavi (ResetPasswordAsync snima i ovaj flag).
+            user.MustChangePassword = true;
 
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
             var result = await _userManager.ResetPasswordAsync(user, token, newPassword);

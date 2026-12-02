@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
 using SIA.Sapio_LMS.Areas.Models;
+using SIA.Sapio_LMS.Helpers;
 using SIA.Sapio_LMS.Models;
 using SIA.Sapio_LMS.Services;
 using System.Security.Claims;
@@ -11,7 +12,9 @@ using SIA.Sapio_LMS.Areas.Instructor.Models;
 
 namespace SIA.Sapio_LMS.Controllers
 {
-    [Authorize(Roles = "Admin,Instruktor")]
+    // Dodjelu testova radi isključivo administrator.
+    // Instruktor nema pristup ovom modulu.
+    [Authorize(Roles = "Admin")]
     public class TestAssignmentsController : Controller
     {
         private readonly ApplicationDbContext _dbContext;
@@ -28,8 +31,11 @@ namespace SIA.Sapio_LMS.Controllers
 
 
         [HttpGet]
-        public async Task<IActionResult> Index(string mode = "instructor")
+        public async Task<IActionResult> Index(string mode = "admin")
         {
+            // Postoji samo admin način rada.
+            mode = "admin";
+
             var identityUserId =
                 User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
@@ -160,9 +166,12 @@ namespace SIA.Sapio_LMS.Controllers
         [HttpGet]
         public async Task<IActionResult> Assign(
             int id,
-            string mode = "instructor",
+            string mode = "admin",
             string studentFilter = "dueSoon")
         {
+            // Postoji samo admin način rada.
+            mode = "admin";
+
             var isAdminMode = mode == "admin";
             var isInstructorMode = mode == "instructor";
 
@@ -300,6 +309,7 @@ namespace SIA.Sapio_LMS.Controllers
                     x.DODIJELJENI_TEST_ID,
                     x.STATUS,
                     x.IS_PASSED,
+                    x.DATUM_ZAVRSETKA,
                     x.VRIJEME_ISTEKA,
                     x.DATUM_POCETKA
                 })
@@ -309,6 +319,15 @@ namespace SIA.Sapio_LMS.Controllers
                 .Where(x => x.DODIJELJENI_TEST_ID.HasValue)
                 .GroupBy(x => x.DODIJELJENI_TEST_ID!.Value)
                 .ToDictionary(x => x.Key, x => x.ToList());
+
+            // 5a. Blokade na nivou PREDMETA (drugi testovi istog predmeta)
+            var blokadePredmeta = await GetBlokadePredmetaAsync(
+                test.PREDMET_ID,
+                test.ID,
+                now);
+
+            // 5b. Trajanje obuke predmeta (za obnovu položenog testa)
+            var trajanjeObukeMj = await GetTrajanjeObukeMjAsync(test.PREDMET_ID);
 
             // 6. Aktivni LMS korisnici i Identity email adrese
             var korisniciRaw = await _dbContext.KORISNICI
@@ -397,9 +416,9 @@ namespace SIA.Sapio_LMS.Controllers
                             statusObuke = "Isteklo";
                         }
                         else if (status.DanaDoIsteka.HasValue &&
-                                 status.DanaDoIsteka.Value <= 90)
+                                 status.DanaDoIsteka.Value <= 60)
                         {
-                            statusObuke = "Ističe u 3 mjeseca";
+                            statusObuke = "Ističe u 60 dana";
                         }
                         else
                         {
@@ -508,11 +527,35 @@ namespace SIA.Sapio_LMS.Controllers
                         (!d.ROK_ZA_POLAGANJE.HasValue ||
                          d.ROK_ZA_POLAGANJE.Value >= now));
 
+                    string? razlogBlokadePolozenog = null;
+
                     if (imaPolozenTest)
                     {
+                        var zadnjiPolozen = polaganjaByDodjela
+                            .Where(g => dodjeleKorisnika.Any(d =>
+                                d.ID == g.Key))
+                            .SelectMany(g => g.Value)
+                            .Where(p => p.IS_PASSED == "Y")
+                            .Max(p => p.DATUM_ZAVRSETKA);
+
+                        razlogBlokadePolozenog = RazlogBlokadePolozenogTesta(
+                            zadnjiPolozen,
+                            trajanjeObukeMj,
+                            now);
+                    }
+
+                    if (imaPolozenTest && razlogBlokadePolozenog != null)
+                    {
                         item.StatusPosljednjeDodjele = "POLOZEN";
-                        item.RazlogNemoguceDodjele =
-                            "Korisnik je već položio ovaj test.";
+                        item.RazlogNemoguceDodjele = razlogBlokadePolozenog;
+                    }
+                    else if (imaPolozenTest)
+                    {
+                        // Položen, ali obuka ističe za 60 dana
+                        // ili manje: dozvoljena obnova istog testa.
+                        item.StatusPosljednjeDodjele = "POLOZEN";
+                        item.MozeNovaDodjela = isAdminMode;
+                        item.RazlogNemoguceDodjele = "";
                     }
                     else if (cekaOcjenjivanje)
                     {
@@ -582,6 +625,22 @@ namespace SIA.Sapio_LMS.Controllers
 
                     return item;
                 })
+                .Select(item =>
+                {
+                    // Drugi test istog predmeta blokira novu dodjelu
+                    // (aktivna dodjela s rokom koji traje ili
+                    // neriješeno polaganje).
+                    if (item.MozeNovaDodjela &&
+                        blokadePredmeta.TryGetValue(
+                            item.KorisnikId,
+                            out var razlogBlokade))
+                    {
+                        item.MozeNovaDodjela = false;
+                        item.RazlogNemoguceDodjele = razlogBlokade;
+                    }
+
+                    return item;
+                })
                 .Where(x =>
                     studentFilter == "all"
                     || studentFilter == "allMatrix" &&
@@ -590,7 +649,7 @@ namespace SIA.Sapio_LMS.Controllers
                        (
                            x.StatusObuke == "Nema evidenciju"
                            || x.StatusObuke == "Isteklo"
-                           || x.StatusObuke == "Ističe u 3 mjeseca"
+                           || x.StatusObuke == "Ističe u 60 dana"
                        ))
                 .ToList();
 
@@ -621,8 +680,11 @@ namespace SIA.Sapio_LMS.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Assign(
             AssignTestStudentsVM model,
-            string mode = "instructor")
+            string mode = "admin")
         {
+            // Postoji samo admin način rada.
+            mode = "admin";
+
             var isAdminMode = mode == "admin";
             var isInstructorMode = mode == "instructor";
 
@@ -790,18 +852,37 @@ namespace SIA.Sapio_LMS.Controllers
                     x.KORISNIK_ID,
                     x.DODIJELJENI_TEST_ID,
                     x.STATUS,
-                    x.IS_PASSED
+                    x.IS_PASSED,
+                    x.DATUM_ZAVRSETKA
                 })
                 .ToListAsync();
+
+            // 8b. Trajanje obuke predmeta (za obnovu položenog testa)
+            var trajanjeObukeMj = await GetTrajanjeObukeMjAsync(test.PREDMET_ID);
 
             var polaganjaByDodjela = polaganja
                 .Where(x => x.DODIJELJENI_TEST_ID.HasValue)
                 .GroupBy(x => x.DODIJELJENI_TEST_ID!.Value)
                 .ToDictionary(x => x.Key, x => x.ToList());
 
+            // 8a. Blokade na nivou PREDMETA (drugi testovi istog predmeta)
+            var blokadePredmeta = await GetBlokadePredmetaAsync(
+                test.PREDMET_ID,
+                test.ID,
+                now);
+
             // 9. Datum i rok ručne dodjele
+            // Rok zavisi od klase testa (RokPolaganjaHelper):
+            // STICANJE 1 mjesec, OBNOVA 2 mjeseca.
+            var klasaSifra = await _dbContext.TEST_KLASE
+                .AsNoTracking()
+                .Where(x => x.ID == test.TEST_KLASA_ID)
+                .Select(x => x.SIFRA)
+                .FirstOrDefaultAsync();
+
             var datumDodjele = now;
-            var rokZaPolaganje = datumDodjele.AddMonths(2);
+            var rokZaPolaganje =
+                RokPolaganjaHelper.IzracunajRok(klasaSifra, datumDodjele);
 
             int brojPrvihDodjela = 0;
             int brojPonovnihDodjela = 0;
@@ -817,6 +898,14 @@ namespace SIA.Sapio_LMS.Controllers
             {
                 // Ne dodjeljujemo neaktivnom ili nepostojećem korisniku
                 if (!aktivniKorisniciSet.Contains(studentId))
+                {
+                    brojPreskocenih++;
+                    continue;
+                }
+
+                // Korisnik već ima aktivnu dodjelu drugog testa
+                // istog predmeta ili neriješeno polaganje.
+                if (blokadePredmeta.ContainsKey(studentId))
                 {
                     brojPreskocenih++;
                     continue;
@@ -841,6 +930,8 @@ namespace SIA.Sapio_LMS.Controllers
                             STATUS = "DODIJELJEN",
                             AUTO_DODJELA = "N",
                             AKTIVNO = "Y",
+
+                            TEST_KLASA_ID = test.TEST_KLASA_ID,
 
                             NAPOMENA = "Ručna dodjela testa."
                         });
@@ -870,14 +961,30 @@ namespace SIA.Sapio_LMS.Controllers
                     .SelectMany(g => g.Value)
                     .ToList();
 
-                // Ako je test već položen, ne kreiramo novu dodjelu
+                // Položen test: nova dodjela istog testa dozvoljena je
+                // tek kada obuka (zadnje polaganje + trajanje) ističe
+                // za 60 dana ili manje.
                 var imaPolozenTest = svaPolaganjaKorisnika
                     .Any(x => x.IS_PASSED == "Y");
 
+                var obnovaPolozenog = false;
+
                 if (imaPolozenTest)
                 {
-                    brojPreskocenih++;
-                    continue;
+                    var zadnjiPolozen = svaPolaganjaKorisnika
+                        .Where(x => x.IS_PASSED == "Y")
+                        .Max(x => x.DATUM_ZAVRSETKA);
+
+                    if (RazlogBlokadePolozenogTesta(
+                            zadnjiPolozen,
+                            trajanjeObukeMj,
+                            now) != null)
+                    {
+                        brojPreskocenih++;
+                        continue;
+                    }
+
+                    obnovaPolozenog = true;
                 }
 
                 // Ne smije postojati polaganje u toku
@@ -951,7 +1058,8 @@ namespace SIA.Sapio_LMS.Controllers
                 // Provjere položenog testa i neriješenih pokušaja
                 // izvršene su ranije.
 
-                if (!posljednjaPonistena &&
+                if (!obnovaPolozenog &&
+                    !posljednjaPonistena &&
                     !rokIstekao &&
                     !pokusajiIskoristeni)
                 {
@@ -983,9 +1091,13 @@ namespace SIA.Sapio_LMS.Controllers
                         AUTO_DODJELA = "N",
                         AKTIVNO = "Y",
 
-                        RAZLOG_DODJELE = rokIstekao
-                            ? "PONOVNA_DODJELA_ISTEKAO_ROK"
-                            : "PONOVNA_DODJELA_POKUSAJI",
+                        TEST_KLASA_ID = test.TEST_KLASA_ID,
+
+                        RAZLOG_DODJELE = obnovaPolozenog
+                            ? "PONOVNA_DODJELA_OBNOVA"
+                            : rokIstekao
+                                ? "PONOVNA_DODJELA_ISTEKAO_ROK"
+                                : "PONOVNA_DODJELA_POKUSAJI",
 
                         NAPOMENA =
                             "Ponovna ručna dodjela od strane administratora."
@@ -1052,6 +1164,129 @@ namespace SIA.Sapio_LMS.Controllers
 
 
 
+
+        // Trajanje obuke predmeta u mjesecima.
+        // null = nije definisano, 0 = neograničeno važenje.
+        private async Task<int?> GetTrajanjeObukeMjAsync(int predmetId)
+        {
+            return await (
+                from p in _dbContext.PREDMETI
+                from t in _dbContext.TRAJANJE_OBUKE
+                where p.ID == predmetId &&
+                      p.TRAJANJE_OBUKE_ID == t.ID
+                select (int?)t.VRIJEDNOST_MJ)
+                .FirstOrDefaultAsync();
+        }
+
+        // Pravilo za ponovnu dodjelu VEĆ POLOŽENOG testa.
+        //
+        // Vraća razlog blokade ili null ako je nova dodjela
+        // dozvoljena. Dozvoljena je kada obuka, računato od
+        // zadnjeg uspješnog LMS polaganja + trajanje obuke
+        // predmeta, ističe za 60 dana ili manje (ili je istekla).
+        private static string? RazlogBlokadePolozenogTesta(
+            DateTime? zadnjiPolozen,
+            int? trajanjeObukeMj,
+            DateTime now)
+        {
+            if (!zadnjiPolozen.HasValue)
+            {
+                return "Korisnik je već položio ovaj test.";
+            }
+
+            if (!trajanjeObukeMj.HasValue || trajanjeObukeMj.Value < 0)
+            {
+                return "Korisnik je položio ovaj test " +
+                       zadnjiPolozen.Value.ToString("dd.MM.yyyy") +
+                       ". Trajanje obuke predmeta nije definisano, " +
+                       "pa nije moguće utvrditi kada treba obnova.";
+            }
+
+            if (trajanjeObukeMj.Value == 0)
+            {
+                return "Korisnik je položio ovaj test. " +
+                       "Obuka ima neograničeno važenje.";
+            }
+
+            var vaziDo = zadnjiPolozen.Value.Date
+                .AddMonths(trajanjeObukeMj.Value);
+
+            var danaDoIsteka = (vaziDo - now.Date).Days;
+
+            if (danaDoIsteka > 60)
+            {
+                return "Korisnik je položio ovaj test " +
+                       zadnjiPolozen.Value.ToString("dd.MM.yyyy") +
+                       ". Obuka važi do " +
+                       vaziDo.ToString("dd.MM.yyyy") +
+                       ", a obnova je moguća 60 dana prije isteka.";
+            }
+
+            return null;
+        }
+
+        // Vraća korisnike kojima je nova dodjela testa blokirana
+        // zbog DRUGOG testa istog predmeta, s razlogom blokade:
+        // - aktivna dodjela kojoj rok još traje, ili
+        // - polaganje u toku / polaganje koje čeka ocjenjivanje.
+        //
+        // Sam test (TEST_ID) se ne gleda ovdje; njegova historija
+        // se obrađuje postojećom logikom ponovne dodjele.
+        private async Task<Dictionary<int, string>> GetBlokadePredmetaAsync(
+            int predmetId,
+            int testId,
+            DateTime now)
+        {
+            var blokade = new Dictionary<int, string>();
+
+            var aktivneDodjele = await _dbContext.DODIJELJENI_TESTOVI
+                .AsNoTracking()
+                .Where(x =>
+                    x.TEST.PREDMET_ID == predmetId &&
+                    x.TEST_ID != testId &&
+                    x.AKTIVNO == "Y" &&
+                    (!x.ROK_ZA_POLAGANJE.HasValue ||
+                     x.ROK_ZA_POLAGANJE.Value >= now))
+                .Select(x => new
+                {
+                    x.KORISNIK_ID,
+                    TestNaziv = x.TEST.NAZIV
+                })
+                .ToListAsync();
+
+            foreach (var d in aktivneDodjele)
+            {
+                blokade.TryAdd(
+                    d.KORISNIK_ID,
+                    $"Korisnik već ima aktivnu dodjelu testa " +
+                    $"'{d.TestNaziv}' za ovaj predmet.");
+            }
+
+            var nerijesenaPolaganja = await _dbContext.POLAGANJE_TESTA
+                .AsNoTracking()
+                .Where(x =>
+                    x.Test != null &&
+                    x.Test.PREDMET_ID == predmetId &&
+                    x.TEST_ID != testId &&
+                    (
+                        (x.STATUS == "IN_PROGRESS" &&
+                         x.VRIJEME_ISTEKA >= now) ||
+                        x.STATUS == "PENDING_REVIEW"
+                    ))
+                .Select(x => x.KORISNIK_ID)
+                .Distinct()
+                .ToListAsync();
+
+            foreach (var korisnikId in nerijesenaPolaganja)
+            {
+                blokade.TryAdd(
+                    korisnikId,
+                    "Korisnik ima polaganje u toku ili pokušaj koji " +
+                    "čeka ocjenjivanje za drugi test ovog predmeta.");
+            }
+
+            return blokade;
+        }
 
         private async Task EvidentirajOstaleObukeAsync(
             HashSet<int> korisnikIds,

@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
+using SIA.Sapio_LMS.Helpers;
 using SIA.Sapio_LMS.Models;
 
 namespace SIA.Sapio_LMS.Services
@@ -244,14 +245,16 @@ namespace SIA.Sapio_LMS.Services
                                 {
                                     testKlasaId = klasaSticanjeId;
                                     razlogDodjele = "NEMA_EVIDENCIJE";
-                                    rokZaPolaganje = now.AddMonths(1);
+                                    rokZaPolaganje = RokPolaganjaHelper.IzracunajRok(
+                                        RokPolaganjaHelper.KlasaSticanje, now);
                                 }
                                 // POSTOJEĆA OBUKA JE ISTEKLA
                                 else if (status.Isteklo)
                                 {
                                     testKlasaId = klasaSticanjeId;
                                     razlogDodjele = "ISTEKLO";
-                                    rokZaPolaganje = now.AddMonths(1);
+                                    rokZaPolaganje = RokPolaganjaHelper.IzracunajRok(
+                                        RokPolaganjaHelper.KlasaSticanje, now);
                                 }
                                 // OBUKA ISTIČE ZA 60 DANA ILI MANJE
                                 else if (
@@ -260,7 +263,8 @@ namespace SIA.Sapio_LMS.Services
                                 {
                                     testKlasaId = klasaObnovaId;
                                     razlogDodjele = "ISTICE_60_DANA";
-                                    rokZaPolaganje = status.DatumVaziDo.Value;
+                                    rokZaPolaganje = RokPolaganjaHelper.IzracunajRok(
+                                        RokPolaganjaHelper.KlasaObnova, now);
                                 }
 
                                 // Nije potrebna nova obuka.

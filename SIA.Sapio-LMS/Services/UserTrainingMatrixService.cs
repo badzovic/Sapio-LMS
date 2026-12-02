@@ -337,6 +337,48 @@ namespace SIA.Sapio_LMS.Services
                 }
 
                 // --------------------------------------------------------
+                // 6.2a. POLOŽENO U LMS-u, A V3 JOŠ NIJE AŽURIRAN
+                // --------------------------------------------------------
+                //
+                // Novi datum važenja u V3 admin upisuje ručno.
+                // Dok to ne uradi, V3 i dalje prikazuje stari
+                // (ili nikakav) datum, pa bi sistem ponudio novu
+                // dodjelu iako je korisnik već položio.
+                //
+                // Položeno u trenutnom ciklusu = uspješno LMS
+                // polaganje od (V3 datum isteka - 60 dana).
+                // Ako V3 nema datum, gledamo bilo koje
+                // uspješno polaganje predmeta.
+                // --------------------------------------------------------
+
+                var pocetakCiklusa = predmet.V3DatumVaziDo.HasValue
+                    ? predmet.V3DatumVaziDo.Value.Date.AddDays(-60)
+                    : DateTime.MinValue;
+
+                var polozenoUCiklusu = await _dbContext.POLAGANJE_TESTA
+                    .AsNoTracking()
+                    .Where(x =>
+                        x.KORISNIK_ID == lokalniKorisnikId.Value &&
+                        x.Test.PREDMET_ID == predmet.PredmetId &&
+                        x.IS_PASSED == "Y" &&
+                        x.STATUS != "CANCELLED" &&
+                        x.DATUM_ZAVRSETKA.HasValue &&
+                        x.DATUM_ZAVRSETKA.Value >= pocetakCiklusa)
+                    .OrderByDescending(x => x.DATUM_ZAVRSETKA)
+                    .Select(x => x.DATUM_ZAVRSETKA)
+                    .FirstOrDefaultAsync();
+
+                if (polozenoUCiklusu.HasValue)
+                {
+                    predmet.RazlogNemoguceDodjele =
+                        "Korisnik je položio test u LMS-u " +
+                        polozenoUCiklusu.Value.ToString("dd.MM.yyyy") +
+                        ". Potrebno je upisati novi datum važenja u V3.";
+
+                    continue;
+                }
+
+                // --------------------------------------------------------
                 // 6.3. PROVJERA VAŽEĆIH DODJELA
                 // --------------------------------------------------------
                 //

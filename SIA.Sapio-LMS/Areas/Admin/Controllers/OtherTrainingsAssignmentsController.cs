@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
+using SIA.Sapio_LMS.Helpers;
 using SIA.Sapio_LMS.Models;
 using SIA.Sapio_LMS.Services;
 using System.Data;
@@ -484,31 +485,13 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                 // 12. ROK ZA POLAGANJE
                 // =====================================================
                 //
-                // OBNOVA: do kraja datuma važenja obuke.
-                // STICANJE: jedan mjesec od dana dodjele.
+                // STICANJE: 1 mjesec od dana dodjele.
+                // OBNOVA:   2 mjeseca od dana dodjele.
+                // (RokPolaganjaHelper)
                 // =====================================================
 
-                DateTime rokZaPolaganje;
-
-                if (klasaSifra == "OBNOVA" &&
-                    datumVaziDo.HasValue)
-                {
-                    rokZaPolaganje = datumVaziDo.Value.Date
-                        .AddDays(1)
-                        .AddSeconds(-1);
-                }
-                else
-                {
-                    rokZaPolaganje = now.AddMonths(1);
-                }
-
-                if (rokZaPolaganje <= now)
-                {
-                    TempData["OtherTrainingErrorMessage"] =
-                        "Nije moguće odrediti validan rok za polaganje.";
-
-                    return Nazad();
-                }
+                var rokZaPolaganje =
+                    RokPolaganjaHelper.IzracunajRok(klasaSifra, now);
 
                 // =====================================================
                 // 13. DEAKTIVACIJA ISTEKLIH DODJELA

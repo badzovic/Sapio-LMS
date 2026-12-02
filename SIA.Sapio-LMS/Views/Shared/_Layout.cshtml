@@ -50,10 +50,18 @@
 
                 @if (User.Identity != null && User.Identity.IsAuthenticated)
                 {
+                    @* Klik na naziv uloge otvara uputstvo (Views/Shared/Guides/_RoleGuides.cshtml) *@
+                    var guideIcon = new Microsoft.AspNetCore.Html.HtmlString(
+                        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3\"/><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"/></svg>");
+
                     @if (User.IsInRole("Admin"))
                     {
                         <li class="nav-item mt-3">
-                            <h6 class="ps-4 ms-2 text-uppercase text-xs font-weight-bolder opacity-6">Admin</h6>
+                            <h6 class="role-heading">
+                                <button type="button" class="role-guide-trigger role-admin" data-bs-toggle="modal" data-bs-target="#guideAdmin" title="Uputstvo za administratora">
+                                    <span class="role-name">Admin</span><span class="role-help">@guideIcon Uputstvo</span>
+                                </button>
+                            </h6>
                         </li>
                         <partial name="~/Views/Shared/MenuPartials/_AdminMenu.cshtml" />
                     }
@@ -61,7 +69,11 @@
                     @if (User.IsInRole("Instruktor"))
                     {
                         <li class="nav-item mt-3">
-                            <h6 class="ps-4 ms-2 text-uppercase text-xs font-weight-bolder opacity-6">Instruktor</h6>
+                            <h6 class="role-heading">
+                                <button type="button" class="role-guide-trigger role-instruktor" data-bs-toggle="modal" data-bs-target="#guideInstruktor" title="Uputstvo za instruktora">
+                                    <span class="role-name">Instruktor</span><span class="role-help">@guideIcon Uputstvo</span>
+                                </button>
+                            </h6>
                         </li>
                         <partial name="~/Views/Shared/MenuPartials/_InstructorMenu.cshtml" />
                     }
@@ -69,7 +81,11 @@
                     @if (User.IsInRole("Student"))
                     {
                         <li class="nav-item mt-3">
-                            <h6 class="ps-4 ms-2 text-uppercase text-xs font-weight-bolder opacity-6">Student</h6>
+                            <h6 class="role-heading">
+                                <button type="button" class="role-guide-trigger role-student" data-bs-toggle="modal" data-bs-target="#guideStudent" title="Uputstvo za studenta">
+                                    <span class="role-name">Student</span><span class="role-help">@guideIcon Uputstvo</span>
+                                </button>
+                            </h6>
                         </li>
                         <partial name="~/Views/Shared/MenuPartials/_StudentMenu.cshtml" />
                     }
@@ -120,10 +136,54 @@
                         var currentUser = await UserManager.GetUserAsync(User);
 
                         <div class="d-flex align-items-center gap-3">
-                            <div class="d-flex align-items-center text-white fw-bold">
-                                <i class="fa fa-user me-2"></i>
+                            <a asp-area=""
+                               asp-controller="Profile"
+                               asp-action="Index"
+                               class="profile-link"
+                               title="Moj profil - podaci i promjena lozinke">
+                                @* Ugrađene SVG ikone (ne zavise od Font Awesome kita) *@
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="8" r="4" />
+                                    <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" />
+                                </svg>
                                 <span>@currentUser?.FirstName @currentUser?.LastName</span>
-                            </div>
+                                <svg class="profile-link-gear" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                </svg>
+                            </a>
+
+                            <style>
+                                .profile-link {
+                                    display: inline-flex;
+                                    align-items: center;
+                                    gap: .5rem;
+                                    padding: .4rem .85rem;
+                                    border-radius: 999px;
+                                    border: 1px solid rgba(255, 255, 255, .45);
+                                    background: rgba(255, 255, 255, .12);
+                                    color: #fff !important;
+                                    font-weight: 700;
+                                    text-decoration: none;
+                                    transition: background .15s ease, border-color .15s ease;
+                                }
+
+                                .profile-link:hover,
+                                .profile-link:focus-visible {
+                                    background: rgba(255, 255, 255, .28);
+                                    border-color: #fff;
+                                    color: #fff !important;
+                                }
+
+                                .profile-link-gear {
+                                    opacity: .85;
+                                    transition: transform .3s ease;
+                                }
+
+                                .profile-link:hover .profile-link-gear {
+                                    transform: rotate(60deg);
+                                }
+                            </style>
 
                             <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post" class="m-0">
                                 <button type="submit" class="btn-sapio btn-sapio-secondary">
@@ -159,6 +219,11 @@
             </footer>
         </div>
     </main>
+
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        <partial name="~/Views/Shared/Guides/_RoleGuides.cshtml" />
+    }
 
     @{
         ApplicationUser? layoutUser = null;
@@ -226,6 +291,7 @@
     <script src="~/lms/js/argon-dashboard.min.js"></script>  
     <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+    <script src="~/lms/js/password-toggle.js" asp-append-version="true"></script>
 
     <script>
         var win = navigator.platform.indexOf('Win') > -1;

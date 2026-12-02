@@ -1,4 +1,5 @@
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\PubTmp\Out\SIA.Sapio-LMS.exe
+D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\PubTmp\Out\web.config
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\PubTmp\Out\appsettings.Development.json
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\PubTmp\Out\appsettings.json
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Release\net8.0\PubTmp\Out\SIA.Sapio-LMS.dll

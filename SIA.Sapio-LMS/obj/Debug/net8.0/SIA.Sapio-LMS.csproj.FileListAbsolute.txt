@@ -884,10 +884,19 @@ D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\staticwebassets.build.json.ca
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\staticwebassets.development.json
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\staticwebassets.build.endpoints.json
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\swae.build.ex.cache
-D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\SIA.Sapi.2B1FF24D.Up2Date
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\SIA.Sapio-LMS.dll
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\refint\SIA.Sapio-LMS.dll
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\SIA.Sapio-LMS.pdb
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\SIA.Sapio-LMS.genruntimeconfig.cache
 D:\GitHub\Sapio-LMS\SIA.Sapio-LMS\obj\Debug\net8.0\ref\SIA.Sapio-LMS.dll
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\web.config
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\appsettings.Development.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\appsettings.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio-LMS.staticwebassets.runtime.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio-LMS.staticwebassets.endpoints.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio-LMS.exe
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio-LMS.deps.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio-LMS.runtimeconfig.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio-LMS.dll
+C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio-LMS.pdb

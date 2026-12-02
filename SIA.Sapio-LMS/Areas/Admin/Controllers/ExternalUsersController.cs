@@ -131,7 +131,10 @@ namespace SIA.Sapio_LMS.Areas.Admin.Controllers
                             CreatedAt = DateTime.UtcNow,
                             UserName = userName,
                             Email = cleanEmail,
-                            EmailConfirmed = false
+                            EmailConfirmed = false,
+                            // Kreiran sa početnom lozinkom:
+                            // na prvoj prijavi mora je promijeniti.
+                            MustChangePassword = true
                         };
 
                         var createResult = await _userManager.CreateAsync(identityUser, defaultPassword);
