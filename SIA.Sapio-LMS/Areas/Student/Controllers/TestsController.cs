@@ -111,10 +111,6 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
                     test.RokZaPolaganje.HasValue &&
                     test.RokZaPolaganje.Value < now;
 
-                var periodTestaIstekao =
-                    test.DatumDo.HasValue &&
-                    test.DatumDo.Value < now;
-
                 var testJosNijeDostupan =
                     test.DatumOd.HasValue &&
                     test.DatumOd.Value > now;
@@ -152,13 +148,9 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
                     test.RazlogNedostupnosti =
                         "Istekao je individualni rok za polaganje testa.";
                 }
-                else if (periodTestaIstekao)
-                {
-                    test.MozePolagati = false;
-                    test.StatusDostupnosti = "Test nije dostupan";
-                    test.RazlogNedostupnosti =
-                        "Period dostupnosti ovog testa je završen.";
-                }
+                // Istek perioda testa (DATUM_DO) namjerno ne
+                // blokira polaganje: dodijeljeni test važi do
+                // individualnog roka dodjele.
                 else if (testJosNijeDostupan)
                 {
                     test.MozePolagati = false;
@@ -260,8 +252,14 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
 
             var test = dodjela.TEST;
 
-            // Provjera da li je test aktivan.
-            if (test.AKTIVNO != "Y" || test.STATUS != "ACTIVE")
+            // Provjera da li test postoji i nije draft.
+            //
+            // Dodijeljeni test se polaže do individualnog roka
+            // dodjele (ROK_ZA_POLAGANJE), čak i ako je test u
+            // međuvremenu istekao ili arhiviran. Period važenja
+            // testa (DATUM_OD / DATUM_DO) i STATUS = ACTIVE
+            // ograničavaju samo NOVE dodjele.
+            if (test.AKTIVNO != "Y" || test.STATUS == "DRAFT")
             {
                 TempData["ErrorMessage"] =
                     "Test trenutno nije aktivan.";
@@ -359,11 +357,13 @@ namespace SIA.Sapio_LMS.Areas.Student.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Provjera perioda dostupnosti testa.
-            if (test.DATUM_OD > now || test.DATUM_DO < now)
+            // Test još nije počeo važiti (zakazan).
+            // Istek perioda testa (DATUM_DO) ovdje namjerno
+            // ne provjeravamo - važi individualni rok dodjele.
+            if (test.DATUM_OD > now)
             {
                 TempData["ErrorMessage"] =
-                    "Test nije u aktivnom periodu za polaganje.";
+                    "Test još nije dostupan za polaganje.";
 
                 return RedirectToAction(nameof(Index));
             }

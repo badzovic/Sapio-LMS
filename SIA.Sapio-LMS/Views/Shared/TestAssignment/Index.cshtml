@@ -213,6 +213,11 @@
         color: #687480;
     }
 
+    .assignment-status-archived {
+        background: #e3e6ea;
+        color: #343a40;
+    }
+
     .assignment-status-scheduled {
         background: #fff3d9;
         color: #946900;
@@ -334,14 +339,20 @@
 
             <button type="button"
                     class="assignment-filter"
-                    data-filter="Neaktivan">
-                Neaktivni
+                    data-filter="Zakazan">
+                Zakazani
             </button>
 
             <button type="button"
                     class="assignment-filter"
-                    data-filter="Zakazan">
-                Zakazani
+                    data-filter="Arhiviran">
+                Arhivirani
+            </button>
+
+            <button type="button"
+                    class="assignment-filter"
+                    data-filter="Draft">
+                Draft
             </button>
 
             <button type="button"
@@ -403,6 +414,7 @@
                             "Aktivan" => "assignment-status-active",
                             "Istekao" => "assignment-status-expired",
                             "Zakazan" => "assignment-status-scheduled",
+                            "Arhiviran" => "assignment-status-archived",
                             _ => "assignment-status-inactive"
                         };
 
@@ -411,6 +423,8 @@
                             "Aktivan" => "fas fa-check-circle",
                             "Istekao" => "fas fa-clock",
                             "Zakazan" => "fas fa-calendar-alt",
+                            "Arhiviran" => "fas fa-archive",
+                            "Draft" => "fas fa-pencil-alt",
                             _ => "fas fa-ban"
                         };
 

@@ -142,13 +142,12 @@ namespace SIA.Sapio_LMS.Controllers
                     MozePregledati = isAdminMode,
 
                     StatusPrikaza =
-                        x.AKTIVNO != "Y" || x.STATUS != "ACTIVE"
-                            ? "Neaktivan"
-                            : x.DATUM_DO < now
-                                ? "Istekao"
-                                : x.DATUM_OD > now
-                                    ? "Zakazan"
-                                    : "Aktivan"
+                        TestStatusHelper.GetStatusPrikaza(
+                            x.AKTIVNO,
+                            x.STATUS,
+                            x.DATUM_OD,
+                            x.DATUM_DO,
+                            now)
                 })
                 .ToListAsync();
 

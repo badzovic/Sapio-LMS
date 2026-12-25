@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SIA.Sapio.LMS.Data.Context;
 using SIA.Sapio.LMS.Data.Entities;
 using SIA.Sapio_LMS.Areas.Instructor.Models;
+using SIA.Sapio_LMS.Helpers;
 
 namespace SIA.Sapio_LMS.Areas.Instructor.Controllers
 {
@@ -151,6 +152,9 @@ namespace SIA.Sapio_LMS.Areas.Instructor.Controllers
                 if (!klasaPostoji)
                     ModelState.AddModelError(nameof(model.TestKlasaId), "Odabrana klasa testa nije validna.");
             }
+
+            // Test uvijek važi do kraja izabranog dana (23:59:59).
+            model.DatumDo = TestStatusHelper.KrajDana(model.DatumDo);
 
             if (model.DatumOd >= model.DatumDo)
                 ModelState.AddModelError(nameof(model.DatumDo), "Datum do mora biti veći od datuma od.");
@@ -740,6 +744,9 @@ namespace SIA.Sapio_LMS.Areas.Instructor.Controllers
                 if (!klasaPostoji)
                     ModelState.AddModelError(nameof(model.TestKlasaId), "Odabrana klasa testa nije validna.");
             }
+
+            // Test uvijek važi do kraja izabranog dana (23:59:59).
+            model.DatumDo = TestStatusHelper.KrajDana(model.DatumDo);
 
             if (model.DatumOd >= model.DatumDo)
                 ModelState.AddModelError(nameof(model.DatumDo), "Datum do mora biti veći od datuma od.");

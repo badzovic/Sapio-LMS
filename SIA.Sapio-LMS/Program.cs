@@ -8,6 +8,7 @@ using SIA.Sapio_LMS.Services;
 using Hangfire;
 using Hangfire.SqlServer;
 using SIA.Sapio_LMS.Services.InternalUsersSync;
+using SIA.Sapio_LMS.Services.Notifikacije;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,7 +46,35 @@ builder.Services.AddScoped<UserCustomTrainingMatrixService>();
 builder.Services.AddScoped<UserOtherTrainingsService>();
 builder.Services.AddScoped<UserTrainingHistoryService>();
 builder.Services.AddScoped<ExpiredTestAttemptsJob>();
+builder.Services.AddScoped<ExpiredTestsArchiveJob>();
 builder.Services.AddScoped<AssignmentStatusService>();
+
+// Email notifikacije instruktorima.
+//
+// Lokalni razvoj koristi istu bazu (i isti Hangfire) kao
+// produkcija, zato se u Development okruženju nikad ne šalju.
+builder.Services.Configure<InstruktorskeNotifikacijeOptions>(
+    builder.Configuration.GetSection(InstruktorskeNotifikacijeOptions.Sekcija));
+
+var notifikacijeUkljucene =
+    !builder.Environment.IsDevelopment() &&
+    builder.Configuration.GetValue<bool>(
+        $"{InstruktorskeNotifikacijeOptions.Sekcija}:Ukljuceno");
+
+builder.Services.AddHttpClient<EmailServiceClient>(http =>
+{
+    http.BaseAddress = new Uri(
+        builder.Configuration["EmailService:Url"]
+        ?? throw new InvalidOperationException("EmailService:Url nije podešen."));
+
+    http.DefaultRequestHeaders.Add(
+        "X-Api-Key",
+        builder.Configuration["EmailService:ApiKey"]
+        ?? throw new InvalidOperationException("EmailService:ApiKey nije podešen."));
+
+    http.Timeout = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddScoped<InstruktorskeNotifikacijeJob>();
 
 
 
@@ -60,7 +89,12 @@ builder.Services.AddHangfire(config =>
         });
 });
 
-builder.Services.AddHangfireServer();
+builder.Services.AddHangfireServer(options =>
+{
+    // Red "notifikacije" obrađuje samo server na kojem su uključene.
+    if (notifikacijeUkljucene)
+        options.Queues = new[] { "default", InstruktorskeNotifikacijeJob.HangfireRed };
+});
 
 var app = builder.Build();
 
@@ -144,6 +178,17 @@ RecurringJob.AddOrUpdate<ExpiredTestAttemptsJob>(
     "*/15 * * * *"
 );
 
+// Testovi kojima je istekao period važenja (DATUM_DO) -> ARCHIVED, svaki sat
+RecurringJob.AddOrUpdate<ExpiredTestsArchiveJob>(
+    "lms-expired-tests-archive",
+    job => job.RunAsync(),
+    "10 * * * *",
+    new RecurringJobOptions
+    {
+        TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+            "Central European Standard Time")
+    });
+
 // Statusi dodjela (ISTEKAO / NIJE_POLOZEN / POLOZEN) - svaki sat
 RecurringJob.AddOrUpdate<AssignmentStatusService>(
     "lms-assignment-statuses",
@@ -154,5 +199,20 @@ RecurringJob.AddOrUpdate<AssignmentStatusService>(
         TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
             "Central European Standard Time")
     });
+
+// Zbirni mail instruktorima - svaki dan u 10:00
+if (notifikacijeUkljucene)
+{
+    RecurringJob.AddOrUpdate<InstruktorskeNotifikacijeJob>(
+        "lms-instructor-notifications",
+        InstruktorskeNotifikacijeJob.HangfireRed,
+        job => job.RunAsync(),
+        "0 10 * * *",
+        new RecurringJobOptions
+        {
+            TimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+                "Central European Standard Time")
+        });
+}
 
 app.Run();

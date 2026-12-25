@@ -43,6 +43,7 @@ namespace SIA.Sapio.LMS.Data.Context
         public DbSet<KorisnikPredmet> KORISNIK_PREDMETI { get; set; }
 
         public DbSet<OstalaObukaMatrica> OSTALE_OBUKE_MATRICA { get; set; }
+        public DbSet<PoslanaNotifikacija> POSLANE_NOTIFIKACIJE { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -71,6 +72,10 @@ namespace SIA.Sapio.LMS.Data.Context
                       .HasForeignKey(e => e.KOMPANIJA_ID)
                       .OnDelete(DeleteBehavior.Restrict);
             });
+
+            builder.Entity<PoslanaNotifikacija>()
+                .HasIndex(e => new { e.KORISNIK_ID, e.TIP, e.REFERENCA_ID })
+                .IsUnique();
            
         }
     }

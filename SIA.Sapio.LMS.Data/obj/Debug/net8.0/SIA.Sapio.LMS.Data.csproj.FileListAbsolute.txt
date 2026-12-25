@@ -46,3 +46,11 @@ C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f
 C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio.LMS.Data.runtimeconfig.json
 C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio.LMS.Data.dll
 C:\Users\mandzo dino\AppData\Local\Temp\claude\1e830a0e19ddf1c4\e4254fbc-bc60-4f48-8a47-d2d5ef00050d\scratchpad\build\SIA.Sapio.LMS.Data.pdb
+C:\Users\mandzo dino\AppData\Local\Temp\claude\s\807218231699\scratchpad\build\SIA.Sapio.LMS.Data.deps.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\s\807218231699\scratchpad\build\SIA.Sapio.LMS.Data.runtimeconfig.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\s\807218231699\scratchpad\build\SIA.Sapio.LMS.Data.dll
+C:\Users\mandzo dino\AppData\Local\Temp\claude\s\807218231699\scratchpad\build\SIA.Sapio.LMS.Data.pdb
+C:\Users\mandzo dino\AppData\Local\Temp\claude\s\543501290514\scratchpad\build\SIA.Sapio.LMS.Data.deps.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\s\543501290514\scratchpad\build\SIA.Sapio.LMS.Data.runtimeconfig.json
+C:\Users\mandzo dino\AppData\Local\Temp\claude\s\543501290514\scratchpad\build\SIA.Sapio.LMS.Data.dll
+C:\Users\mandzo dino\AppData\Local\Temp\claude\s\543501290514\scratchpad\build\SIA.Sapio.LMS.Data.pdb

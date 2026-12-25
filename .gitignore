@@ -8,3 +8,7 @@
 # Build
 [Bb]in/
 [Oo]bj/
+
+# Konfiguracija s tajnim podacima
+appsettings.json
+appsettings.Production.json

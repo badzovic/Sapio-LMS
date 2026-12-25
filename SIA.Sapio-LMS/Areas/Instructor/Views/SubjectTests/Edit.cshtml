@@ -86,12 +86,12 @@
                     </div>
 
                     <div class="col-md-3 mb-3">
-                        <label asp-for="DatumDo" class="form-label">Datum do</label>
+                        <label asp-for="DatumDo" class="form-label">Datum do <small class="text-muted">(važi do 23:59)</small></label>
                         <input name="DatumDo"
                                id="DatumDo"
                                class="form-control"
-                               type="datetime-local"
-                               value="@Model.DatumDo.ToString("yyyy-MM-ddTHH:mm")"
+                               type="date"
+                               value="@Model.DatumDo.ToString("yyyy-MM-dd")"
                                required />
                     </div>
 
@@ -550,7 +550,7 @@
                     return false;
                 }
 
-                if (new Date(datumOd) >= new Date(datumDo)) {
+                if (new Date(datumOd) >= new Date(datumDo + "T23:59:59")) {
                     e.preventDefault();
                     showValidation('Datum od mora biti manji od datuma do.');
                     return false;

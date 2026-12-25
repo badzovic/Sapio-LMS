@@ -266,24 +266,14 @@
 
                                 <td>
 
-                                    @if (item.Status == "DRAFT")
-                                    {
-                                        <span class="badge bg-secondary">
-                                            Draft
-                                        </span>
+                                    @{
+                                        var itemStatus = SIA.Sapio_LMS.Helpers.TestStatusHelper.GetStatusPrikaza(
+                                            item.Aktivno, item.Status, item.DatumOd, item.DatumDo, DateTime.Now);
                                     }
-                                    else if (item.Status == "ACTIVE")
-                                    {
-                                        <span class="badge bg-success">
-                                            Aktivan
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-dark">
-                                            Arhiviran
-                                        </span>
-                                    }
+
+                                    <span class="badge @SIA.Sapio_LMS.Helpers.TestStatusHelper.GetBadgeClass(itemStatus)">
+                                        @itemStatus
+                                    </span>
 
                                 </td>
 

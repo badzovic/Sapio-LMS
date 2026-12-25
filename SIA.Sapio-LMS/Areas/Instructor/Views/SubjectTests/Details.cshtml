@@ -9,27 +9,10 @@
 
     var now = DateTime.Now;
 
-    var statusPrikaza =
-        Model.Aktivno != "Y"
-            ? "Neaktivan"
-            : Model.Status == "DRAFT"
-                ? "Draft"
-                : Model.Status != "ACTIVE"
-                    ? "Arhiviran"
-                    : Model.DatumDo < now
-                        ? "Istekao"
-                        : Model.DatumOd > now
-                            ? "Zakazan"
-                            : "Aktivan";
+    var statusPrikaza = SIA.Sapio_LMS.Helpers.TestStatusHelper.GetStatusPrikaza(
+        Model.Aktivno, Model.Status, Model.DatumOd, Model.DatumDo, now);
 
-    var statusClass = statusPrikaza switch
-    {
-        "Aktivan" => "bg-success",
-        "Istekao" => "bg-danger",
-        "Zakazan" => "bg-warning text-dark",
-        "Draft" => "bg-secondary",
-        _ => "bg-dark"
-    };
+    var statusClass = SIA.Sapio_LMS.Helpers.TestStatusHelper.GetBadgeClass(statusPrikaza);
 }
 
 <style>
